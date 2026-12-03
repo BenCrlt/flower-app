@@ -72,18 +72,17 @@ export const formatSignedEuros = (amount: number): string => {
  * Couleur d'un écart : vert quand il est favorable (plus de recette, moins de
  * dépense), rouge sinon. Un écart nul ou absent reste neutre.
  */
-export const getGapColor = (
-  lineType: LineType | LineTypeEnum,
-  gap: number | null,
-): string => {
+export const getGapColor = (lineType: LineType, gap: number | null): string => {
   if (gap === null || gap === 0) {
     return "text-muted-foreground";
   }
-  const isIncome =
-    lineType === LineType.Income || lineType === LineTypeEnum.Income;
-  const isFavorable = isIncome ? gap > 0 : gap < 0;
+  const isFavorable = lineType === LineType.Income ? gap > 0 : gap < 0;
   return isFavorable ? "text-green-600" : "text-red-600";
 };
+
+/** Type de ligne d'une requête (`LineTypeEnum`) vers celui des résultats. */
+export const toLineType = (lineType: LineTypeEnum): LineType =>
+  lineType === LineTypeEnum.Income ? LineType.Income : LineType.Expense;
 
 export const getRealCostForBudgetLine = (
   line: Pick<BudgetLinesItem, "lineType" | "realCost" | "salesCount">,

@@ -23,6 +23,7 @@ import {
   getDisplayedGap,
   getEstimatedAmount,
   getGapColor,
+  toLineType,
   isUnplannedLine,
 } from "../utils";
 import { BudgetTableRow } from "./columns";
@@ -60,7 +61,7 @@ export function BudgetOverview({
   );
   const overviewLabel =
     lineType === LineTypeEnum.Income ? "recettes" : "dépenses";
-  const gapColor = getGapColor(lineType, gap);
+  const gapColor = getGapColor(toLineType(lineType), gap);
 
   return (
     <>
