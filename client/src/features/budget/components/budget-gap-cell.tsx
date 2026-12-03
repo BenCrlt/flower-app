@@ -1,33 +1,23 @@
 import { LineType } from "@/generated/graphql";
-import {
-  formatGapForCell,
-  getGapBetweenRealAndPrevisionnal,
-  getTextColorForGapFromLineType,
-} from "../utils";
+import { formatGapForCell, getDisplayedGap, getGapColor } from "../utils";
 
 interface Props {
   lineType: LineType;
   realAmount: number | null;
-  previsionnalAmount: number;
-  inPercent?: boolean;
+  estimatedAmount: number;
+  inPercent: boolean;
 }
 
 export function BudgetGapCell({
   lineType,
   realAmount,
-  previsionnalAmount,
+  estimatedAmount,
   inPercent,
 }: Props) {
-  const gap = getGapBetweenRealAndPrevisionnal(
-    realAmount,
-    previsionnalAmount,
-    inPercent,
-  );
-
-  const textColor = getTextColorForGapFromLineType(lineType, gap);
+  const gap = getDisplayedGap(realAmount, estimatedAmount, inPercent);
 
   return (
-    <div className={`text-right font-medium ${textColor}`}>
+    <div className={`text-right font-medium ${getGapColor(lineType, gap)}`}>
       {formatGapForCell(gap, inPercent)}
     </div>
   );

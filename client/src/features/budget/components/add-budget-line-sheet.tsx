@@ -45,8 +45,8 @@ export function AddBudgetLineSheet({
         <SheetHeader>
           <SheetTitle>Ajout d'une nouvelle {lineTypeString}</SheetTitle>
           <SheetDescription>
-            Rentrez les informations prévisionnels. Les quantités/couts réels
-            seront calculées automatiquement.
+            Renseignez la quantité et le prix estimés. Le réel sera calculé
+            automatiquement.
           </SheetDescription>
         </SheetHeader>
         <form onSubmit={handleSubmit}>
