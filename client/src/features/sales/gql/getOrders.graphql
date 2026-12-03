@@ -28,6 +28,11 @@ query getOrders(
       quantity
       unitPrice
       executedAt
+      cancelledAt
+      cancelledBy {
+        id
+        username
+      }
       budgetLine {
         id
         name
