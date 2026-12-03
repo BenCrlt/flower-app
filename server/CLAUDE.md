@@ -53,10 +53,15 @@ pnpm dev              # Serveur en watch mode (tsx)
 pnpm build            # Compilation TypeScript (tsc) — sert aussi de typecheck
 pnpm start            # Lance le build compilé (node dist/server.js)
 
+# Tests (Vitest, base flower-app-test du docker compose — voir tests/README.md)
+pnpm test             # Lance la suite (TEST_DATABASE_URL pour changer de base)
+pnpm test:watch       # Mode watch
+
 # Qualité du code
-pnpm lint             # ESLint src/
+pnpm typecheck        # tsc sur src/ et tests/
+pnpm lint             # ESLint src/ tests/
 pnpm lint:fix         # Correction automatique ESLint
-pnpm format           # Prettier write src/
+pnpm format           # Prettier write src/ tests/
 pnpm format:check     # Vérification Prettier
 
 # Base de données
