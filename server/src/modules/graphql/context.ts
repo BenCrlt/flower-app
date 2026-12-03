@@ -22,6 +22,15 @@ export function getAppGraphQLContext(context: unknown): AppGraphQLContext {
   return { authSession };
 }
 
+/** Réserve une action aux administrateurs (rôle Better Auth `admin`). */
+export function assertIsAdmin(context: AppGraphQLContext): void {
+  if (context.authSession.user.role !== "admin") {
+    throw new GraphQLError("Action réservée aux administrateurs", {
+      extensions: { code: "FORBIDDEN" },
+    });
+  }
+}
+
 export function resolveWithContext<TInput, TOutput>(
   fn: (
     input: TInput,

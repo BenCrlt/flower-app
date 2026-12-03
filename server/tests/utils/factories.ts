@@ -150,7 +150,12 @@ export async function createHelloAssoConfig({
 export type CreateOrderInput = Partial<typeof ordersTable.$inferInsert> & {
   editionId: number;
   /** Ventes de la commande, avec leur prix de vente. */
-  sales: { budgetLineId: number; quantity: number; unitPrice: string }[];
+  sales: {
+    budgetLineId: number;
+    quantity: number;
+    unitPrice: string;
+    helloAssoSaleItemId?: number;
+  }[];
 };
 
 /**

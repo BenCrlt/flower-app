@@ -6,7 +6,10 @@ import {
   paymentsTable,
 } from "../../../db/schema/index.js";
 import { salesTable } from "../../../db/schema/sales.js";
-import { saleLineAmountSql } from "../../sale/utils/saleLineAmountSql.js";
+import {
+  isSaleNotCancelled,
+  saleLineAmountSql,
+} from "../../sale/utils/saleLineAmountSql.js";
 
 type BudgetLineRef = {
   id: number;
@@ -78,7 +81,7 @@ async function loadIncomeRealRevenue(
       revenue: sql<number>`sum(${saleLineAmountSql})`,
     })
     .from(salesTable)
-    .where(inArray(salesTable.budgetLineId, lineIds))
+    .where(and(inArray(salesTable.budgetLineId, lineIds), isSaleNotCancelled))
     .groupBy(salesTable.budgetLineId)
     .then((rows) =>
       rows.reduce(
