@@ -323,3 +323,17 @@ Console Google Cloud : activer l'API Drive, créer des identifiants OAuth « App
 
 - Branche principale : `master`
 - Branches de développement : `claude/<nom>` (ex: `claude/crazy-joliot`)
+
+## Agent skills
+
+### Issue tracker
+
+Les issues et specs vivent dans les GitHub Issues de `BenCrlt/flower-app` (CLI `gh`). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Labels par défaut : `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context : `GLOSSARY.md` + `docs/adr/` à la racine. See `docs/agents/domain.md`.
