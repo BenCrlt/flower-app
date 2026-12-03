@@ -1,9 +1,13 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { db } from "../../../db/index.js";
+import { db, Transaction } from "../../../db/index.js";
 import { invoicesTable, paymentsTable } from "../../../db/schema/index.js";
 
-export async function getTotalExpense(editionIds: number[]): Promise<number[]> {
-  const totalExpenseByEditionId = await db
+/** `executor` : une transaction pour lire les dépenses sous ses verrous. */
+export async function getTotalExpense(
+  editionIds: number[],
+  executor: typeof db | Transaction = db,
+): Promise<number[]> {
+  const totalExpenseByEditionId = await executor
     .select({
       editionId: invoicesTable.editionId,
       total: sql<number>`sum(${paymentsTable.quantity} * ${paymentsTable.unitPrice})`,

@@ -8,7 +8,8 @@ export const ALLOWED_INVOICE_MIME_TYPES = [
   "image/webp",
 ] as const;
 
-export type AllowedInvoiceMimeType = (typeof ALLOWED_INVOICE_MIME_TYPES)[number];
+export type AllowedInvoiceMimeType =
+  (typeof ALLOWED_INVOICE_MIME_TYPES)[number];
 
 export function isAllowedInvoiceMimeType(
   mimeType: string,

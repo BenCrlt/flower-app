@@ -49,10 +49,7 @@ export function verifyOAuthState(state: string): OAuthStatePayload {
   return payload;
 }
 
-export function createOAuthState(
-  editionId: number,
-  userId: string,
-): string {
+export function createOAuthState(editionId: number, userId: string): string {
   return signOAuthState({
     editionId,
     userId,

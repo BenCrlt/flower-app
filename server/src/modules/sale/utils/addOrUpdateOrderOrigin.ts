@@ -26,9 +26,7 @@ async function syncOrderOriginBudgetLines(
       columns: { id: true },
     });
     if (existing.length !== uniqueIds.length) {
-      throw new Error(
-        "Une ou plusieurs lignes budgétaires sont invalides",
-      );
+      throw new Error("Une ou plusieurs lignes budgétaires sont invalides");
     }
   }
 

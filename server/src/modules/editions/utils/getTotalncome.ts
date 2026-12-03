@@ -1,5 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { db } from "../../../db/index.js";
+import { db, Transaction } from "../../../db/index.js";
 import { budgetLinesTable } from "../../../db/schema/budget-lines.js";
 import { salesTable } from "../../../db/schema/sales.js";
 import {
@@ -7,8 +7,12 @@ import {
   saleLineAmountSql,
 } from "../../sale/utils/saleLineAmountSql.js";
 
-export const loadTotalIncome = async (editionIds: number[]) => {
-  const totalIncomeByEditionId = await db
+/** `executor` : une transaction pour lire les recettes sous ses verrous. */
+export const loadTotalIncome = async (
+  editionIds: number[],
+  executor: typeof db | Transaction = db,
+) => {
+  const totalIncomeByEditionId = await executor
     .select({
       editionId: budgetLinesTable.editionId,
       total: sql<number>`sum(${saleLineAmountSql})`,

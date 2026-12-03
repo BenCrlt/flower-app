@@ -18,3 +18,22 @@ export async function truncateAllTables(): Promise<void> {
 export async function closeTestDatabase(): Promise<void> {
   await db.$client.end();
 }
+
+/**
+ * Attend qu'au moins une requête de la base de test soit bloquée par un
+ * verrou : sert à orchestrer deux transactions concurrentes.
+ */
+export async function waitForLockWait(timeoutMs = 5000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const { rows } = await db.execute<{ waiting: number }>(
+      sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+    );
+    if ((rows[0]?.waiting ?? 0) > 0) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error("Aucune requête n'attend un verrou");
+}
