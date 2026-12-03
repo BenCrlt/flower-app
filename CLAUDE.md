@@ -16,7 +16,10 @@ Une tâche est terminée quand, **dans chaque sous-projet modifié** (`client/` 
 ```bash
 pnpm lint    # 0 erreur (les warnings sont tolérés)
 pnpm build   # compile sans erreur
+pnpm test    # server/ : suite Vitest (Postgres du docker compose requis)
 ```
+
+Tests serveur : base `flower-app-test`, surchargeable avec `TEST_DATABASE_URL` (créée si absente). Voir `server/tests/README.md`.
 
 Ce sont exactement les checks de la CI (`.github/workflows/ci.yml`) : une erreur locale = une PR rouge. Corriger la cause dans le code ; un `eslint-disable` n'est acceptable qu'avec un commentaire qui justifie l'exception.
 
