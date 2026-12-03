@@ -27,3 +27,33 @@ export function mockGraphQLQuery<
     ),
   );
 }
+
+/**
+ * Defines, for the current test, the data returned by a GraphQL mutation.
+ * The function receives the variables sent by the screen.
+ */
+export function mockGraphQLMutation<
+  TData extends Record<string, unknown>,
+  TVariables extends Record<string, unknown>,
+>(
+  document: TypedDocumentNode<TData, TVariables>,
+  resolve: (variables: TVariables) => TData,
+) {
+  server.use(
+    api.mutation<TData, TVariables>(document, ({ variables }) =>
+      HttpResponse.json({ data: resolve(variables) }),
+    ),
+  );
+}
+
+/** Makes the API reject a GraphQL mutation with the given error message. */
+export function mockGraphQLMutationError<
+  TData extends Record<string, unknown>,
+  TVariables extends Record<string, unknown>,
+>(document: TypedDocumentNode<TData, TVariables>, message: string) {
+  server.use(
+    api.mutation<TData, TVariables>(document, () =>
+      HttpResponse.json({ errors: [{ message }] }),
+    ),
+  );
+}
