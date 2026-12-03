@@ -1,7 +1,10 @@
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import z from "zod";
 import { db } from "../../../db/index.js";
 import { budgetLinesTable } from "../../../db/schema/budget-lines.js";
+import { editionsTable } from "../../../db/schema/editions.js";
+import { orderOriginBudgetLinesTable } from "../../../db/schema/order-origin-budget-lines.js";
+import { orderOriginsTable } from "../../../db/schema/order-origins.js";
 import { Order, ordersTable } from "../../../db/schema/orders.js";
 import { salesTable } from "../../../db/schema/sales.js";
 import { AppGraphQLContext } from "../../graphql/context.js";
@@ -23,22 +26,77 @@ export const validateOrderInput = z.object({
 
 export type ValidateOrderInput = z.infer<typeof validateOrderInput>;
 
-export async function validateOrder(
-  { editionId, originId, paymentMethod, sales }: ValidateOrderInput,
-  context: AppGraphQLContext,
-): Promise<Order | null> {
-  const authorId = context.authSession.user.id;
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Contrôles d'encaissement. Exécutés dans la transaction qui écrit la
+ * commande : l'édition est verrouillée (FOR SHARE) pour qu'une clôture
+ * concurrente ne puisse pas s'intercaler entre le contrôle et l'écriture.
+ */
+async function assertOrderIsValid(
+  tx: Transaction,
+  { editionId, originId, sales }: ValidateOrderInput,
+): Promise<void> {
+  if (sales.length === 0) {
+    throw new Error("Commande vide : au moins une vente est requise");
+  }
+
+  const [edition] = await tx
+    .select()
+    .from(editionsTable)
+    .where(eq(editionsTable.id, editionId))
+    .for("share");
+  if (!edition) {
+    throw new Error(`Édition introuvable : ${editionId}`);
+  }
+  if (!edition.active) {
+    throw new Error(`Édition clôturée : ${edition.name}`);
+  }
+
+  const [origin] = await tx
+    .select()
+    .from(orderOriginsTable)
+    .where(eq(orderOriginsTable.id, originId));
+  if (!origin) {
+    throw new Error(`Origine introuvable : ${originId}`);
+  }
+  const originLinks = await tx
+    .select({ budgetLineId: orderOriginBudgetLinesTable.budgetLineId })
+    .from(orderOriginBudgetLinesTable)
+    .where(eq(orderOriginBudgetLinesTable.orderOriginId, originId));
+  const originBudgetLineIds = new Set(
+    originLinks.map((link) => link.budgetLineId),
+  );
 
   const budgetLineIds = [...new Set(sales.map((sale) => sale.budgetLineId))];
-  const budgetLines = await db.query.budgetLinesTable.findMany({
-    where: inArray(budgetLinesTable.id, budgetLineIds),
-  });
+  const budgetLines = await tx
+    .select()
+    .from(budgetLinesTable)
+    .where(inArray(budgetLinesTable.id, budgetLineIds));
   const budgetLineById = new Map(budgetLines.map((line) => [line.id, line]));
 
   for (const sale of sales) {
     const budgetLine = budgetLineById.get(sale.budgetLineId);
     if (!budgetLine) {
       throw new Error(`Ligne budget introuvable : ${sale.budgetLineId}`);
+    }
+
+    if (budgetLine.editionId !== editionId) {
+      throw new Error(
+        `Ligne budgétaire d'une autre édition : ${budgetLine.name}`,
+      );
+    }
+
+    if (budgetLine.lineType !== "income") {
+      throw new Error(
+        `Vente interdite sur une ligne de dépense : ${budgetLine.name}`,
+      );
+    }
+
+    if (!originBudgetLineIds.has(budgetLine.id)) {
+      throw new Error(
+        `Ligne budgétaire non rattachée à l'origine ${origin.name} : ${budgetLine.name}`,
+      );
     }
 
     if (budgetLine.isFreePrice) {
@@ -58,8 +116,18 @@ export async function validateOrder(
       );
     }
   }
+}
+
+export async function validateOrder(
+  input: ValidateOrderInput,
+  context: AppGraphQLContext,
+): Promise<Order | null> {
+  const { editionId, originId, paymentMethod, sales } = input;
+  const authorId = context.authSession.user.id;
 
   const newOrder = await db.transaction(async (tx) => {
+    await assertOrderIsValid(tx, input);
+
     const [insertedOrder] = await tx
       .insert(ordersTable)
       .values({
@@ -89,4 +157,4 @@ export async function validateOrder(
     return insertedOrder;
   });
   return newOrder;
-};
+}
