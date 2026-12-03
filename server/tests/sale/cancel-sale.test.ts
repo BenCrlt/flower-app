@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sendGraphQL } from "../utils/app.js";
 import { signIn } from "../utils/auth.js";
+import { closeEdition } from "../utils/documents.js";
 import {
   createBudgetLine,
   createEdition,
@@ -139,19 +140,6 @@ const CANCEL_ORDER = /* GraphQL */ `
           id
         }
       }
-    }
-  }
-`;
-
-const CLOSE_EDITION = /* GraphQL */ `
-  mutation CloseEdition($editionId: Float!) {
-    closeEdition(
-      editionId: $editionId
-      nextEditionName: "Flower 2027"
-      nextEditionStartDate: "2027-06-26T14:00:00.000Z"
-      nextEditionEndDate: "2027-06-27T10:00:00.000Z"
-    ) {
-      openingBalance
     }
   }
 `;
@@ -310,11 +298,7 @@ describe("Refus d'annulation", () => {
     const { edition, order } = await createCashOrder();
     const cookie = await signIn(await createUser({ role: "admin" }));
     const [saleId] = await getSaleIds(order.id, cookie, edition.id);
-    const closing = await sendGraphQL({
-      query: CLOSE_EDITION,
-      cookie,
-      variables: { editionId: edition.id },
-    });
+    const closing = await closeEdition(cookie, edition.id);
     expect(closing.errors).toBeUndefined();
 
     const saleCancellation = await sendGraphQL({
@@ -394,11 +378,9 @@ describe("Vente annulée et clôture", () => {
     });
     expect(cancellation.errors).toBeUndefined();
 
-    const { data, errors } = await sendGraphQL<{
-      closeEdition: { openingBalance: number };
-    }>({ query: CLOSE_EDITION, cookie, variables: { editionId: edition.id } });
+    const { data, errors } = await closeEdition(cookie, edition.id);
 
     expect(errors).toBeUndefined();
-    expect(data?.closeEdition.openingBalance).toBe(2.5);
+    expect(data?.closeEdition?.openingBalance).toBe(2.5);
   });
 });

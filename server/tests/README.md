@@ -29,10 +29,14 @@ pnpm test                 # ou pnpm test:watch
 - `tests/<module>/` : tests rangés par métier, mêmes noms que `src/modules/`.
 - `tests/utils/` : application en mémoire et `sendGraphQL` (`app.ts`),
   connexion Better Auth (`auth.ts`), factories (`factories.ts`), base
-  (`database.ts`), simulation HTTP MSW (`msw.ts`).
+  (`database.ts`), simulation HTTP MSW (`msw.ts`), documents GraphQL
+  partagés entre fichiers avec leurs raccourcis (`documents.ts` :
+  `validateOrder`, `closeEdition`, `getOrders`, `getEditions`).
 - Aucun test n'atteint une API externe : toute requête vers un hôte non local
   sans handler MSW échoue. Ajouter les réponses simulées avec
   `mswServer.use(...)` dans le test.
-- `tests/helloasso/` : faux HelloAsso (`fake-helloasso.ts` : jeton OAuth et
+- `tests/helloasso/` : édition reliée à HelloAsso et ses raccourcis
+  (`festival.ts` : `setUpFestival`, `synchronize`…), faux HelloAsso
+  (`fake-helloasso.ts` : jeton OAuth et
   commandes paginées) et réponses enregistrées de l'API v5 (`fixtures/`, avec
   les valeurs d'état vérifiées et les points encore à confirmer).

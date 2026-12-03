@@ -10,44 +10,16 @@ import { sendGraphQL } from "../utils/app.js";
 import { signIn } from "../utils/auth.js";
 import { waitForLockWait } from "../utils/database.js";
 import {
+  closeEdition,
+  getEditions as getAllEditions,
+} from "../utils/documents.js";
+import {
   createBudgetLine,
   createEdition,
   createOrder,
   createOrigin,
   createUser,
 } from "../utils/factories.js";
-
-const CLOSE_EDITION = /* GraphQL */ `
-  mutation CloseEdition(
-    $editionId: Float!
-    $incomeAdjustment: Float
-    $nextEditionName: String!
-    $nextEditionStartDate: String!
-    $nextEditionEndDate: String!
-  ) {
-    closeEdition(
-      editionId: $editionId
-      incomeAdjustment: $incomeAdjustment
-      nextEditionName: $nextEditionName
-      nextEditionStartDate: $nextEditionStartDate
-      nextEditionEndDate: $nextEditionEndDate
-    ) {
-      id
-      name
-      active
-    }
-  }
-`;
-
-const EDITIONS = /* GraphQL */ `
-  query Editions {
-    editions {
-      id
-      name
-      active
-    }
-  }
-`;
 
 const CLOSED_EDITION_INCOME = /* GraphQL */ `
   query ClosedEditionIncome($editionId: Float!) {
@@ -68,16 +40,6 @@ const CLOSED_EDITION_INCOME = /* GraphQL */ `
   }
 `;
 
-const EDITION_OPENING_BALANCE = /* GraphQL */ `
-  query EditionOpeningBalance($editionId: Float!) {
-    edition(id: $editionId) {
-      openingBalance
-    }
-  }
-`;
-
-type Edition = { id: number; name: string; active: boolean };
-
 type ClosedEditionIncomeData = {
   edition: { totalIncome: number } | null;
   orders: {
@@ -90,34 +52,10 @@ type ClosedEditionIncomeData = {
   }[];
 };
 
-const NEXT_EDITION = {
-  nextEditionName: "Flower 2027",
-  nextEditionStartDate: "2027-06-26T14:00:00.000Z",
-  nextEditionEndDate: "2027-06-27T10:00:00.000Z",
-};
-
-async function closeEdition(
-  cookie: string,
-  editionId: number,
-  incomeAdjustment?: number,
-) {
-  return sendGraphQL<{ closeEdition: Edition | null }>({
-    query: CLOSE_EDITION,
-    cookie,
-    variables: {
-      editionId,
-      ...(incomeAdjustment !== undefined ? { incomeAdjustment } : {}),
-      ...NEXT_EDITION,
-    },
-  });
-}
-
+/** Éditions : id, nom et active. */
 async function getEditions(cookie: string) {
-  const { data } = await sendGraphQL<{ editions: Edition[] }>({
-    query: EDITIONS,
-    cookie,
-  });
-  return data!.editions;
+  const editions = await getAllEditions(cookie);
+  return editions.map(({ id, name, active }) => ({ id, name, active }));
 }
 
 async function getClosedEditionIncome(cookie: string, editionId: number) {
@@ -339,14 +277,6 @@ describe("Clôture d'édition", () => {
     const { data, errors } = await closing;
 
     expect(errors).toBeUndefined();
-    const nextEditionId = data!.closeEdition!.id;
-    const { data: next } = await sendGraphQL<{
-      edition: { openingBalance: number } | null;
-    }>({
-      query: EDITION_OPENING_BALANCE,
-      cookie,
-      variables: { editionId: nextEditionId },
-    });
-    expect(next?.edition?.openingBalance).toBe(130);
+    expect(data?.closeEdition?.openingBalance).toBe(130);
   });
 });

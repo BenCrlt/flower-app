@@ -1,15 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { sendGraphQL } from "../utils/app.js";
 import { signIn } from "../utils/auth.js";
+import { EDITIONS, type EditionResult } from "../utils/documents.js";
 import { createEdition, createUser } from "../utils/factories.js";
-
-const EDITIONS = /* GraphQL */ `
-  query Editions {
-    editions {
-      id
-    }
-  }
-`;
 
 describe("Accès à l'API GraphQL", () => {
   it("refuse une requête GraphQL sans session", async () => {
@@ -27,13 +20,13 @@ describe("Accès à l'API GraphQL", () => {
       const edition = await createEdition();
       const cookie = await signIn(await createUser({ role }));
 
-      const response = await sendGraphQL<{ editions: { id: number }[] }>({
+      const response = await sendGraphQL<{ editions: EditionResult[] }>({
         query: EDITIONS,
         cookie,
       });
 
       expect(response.statusCode).toBe(200);
-      expect(response.data?.editions).toEqual([{ id: edition.id }]);
+      expect(response.data?.editions.map(({ id }) => id)).toEqual([edition.id]);
     },
   );
 });

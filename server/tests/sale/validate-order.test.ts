@@ -1,61 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { sendGraphQL } from "../utils/app.js";
 import { signIn } from "../utils/auth.js";
+import { getOrders, validateOrder } from "../utils/documents.js";
 import {
   createBudgetLine,
   createEdition,
   createOrigin,
   createUser,
 } from "../utils/factories.js";
-
-const VALIDATE_ORDER = /* GraphQL */ `
-  mutation ValidateOrder(
-    $editionId: Float!
-    $originId: Float!
-    $paymentMethod: ValidateOrderPaymentMethodInput!
-    $sales: [ValidateOrderSalesInput!]!
-  ) {
-    validateOrder(
-      editionId: $editionId
-      originId: $originId
-      paymentMethod: $paymentMethod
-      sales: $sales
-    ) {
-      id
-    }
-  }
-`;
-
-const ORDERS = /* GraphQL */ `
-  query Orders($editionId: Float!) {
-    orders(editionId: $editionId) {
-      id
-      paymentMethod
-      totalAmount
-      origin {
-        id
-      }
-      author {
-        id
-      }
-      sales {
-        budgetLineId
-        quantity
-      }
-    }
-  }
-`;
-
-type OrdersData = {
-  orders: {
-    id: number;
-    paymentMethod: string;
-    totalAmount: number;
-    origin: { id: number } | null;
-    author: { id: string } | null;
-    sales: { budgetLineId: number; quantity: number }[];
-  }[];
-};
 
 describe("Validation de commande (caisse)", () => {
   it("crée une commande et ses ventes pour une commande valide", async () => {
@@ -74,31 +25,23 @@ describe("Validation de commande (caisse)", () => {
     const benevole = await createUser();
     const cookie = await signIn(benevole);
 
-    const validation = await sendGraphQL<{ validateOrder: { id: number } }>({
-      query: VALIDATE_ORDER,
-      cookie,
-      variables: {
-        editionId: edition.id,
-        originId: bar.id,
-        paymentMethod: "card",
-        sales: [
-          { budgetLineId: biere.id, quantity: 2 },
-          { budgetLineId: tshirt.id, quantity: 1 },
-        ],
-      },
+    const validation = await validateOrder(cookie, {
+      editionId: edition.id,
+      originId: bar.id,
+      paymentMethod: "card",
+      sales: [
+        { budgetLineId: biere.id, quantity: 2 },
+        { budgetLineId: tshirt.id, quantity: 1 },
+      ],
     });
     expect(validation.errors).toBeUndefined();
 
-    const { data } = await sendGraphQL<OrdersData>({
-      query: ORDERS,
-      cookie,
-      variables: { editionId: edition.id },
-    });
+    const orders = await getOrders(cookie, edition.id);
 
-    expect(data?.orders).toHaveLength(1);
-    const [order] = data!.orders;
+    expect(orders).toHaveLength(1);
+    const [order] = orders;
     expect(order).toMatchObject({
-      id: validation.data?.validateOrder.id,
+      id: validation.data?.validateOrder?.id,
       paymentMethod: "card",
       totalAmount: 22,
       origin: { id: bar.id },
@@ -106,41 +49,13 @@ describe("Validation de commande (caisse)", () => {
     });
     expect(order!.sales).toEqual(
       expect.arrayContaining([
-        { budgetLineId: biere.id, quantity: 2 },
-        { budgetLineId: tshirt.id, quantity: 1 },
+        expect.objectContaining({ budgetLineId: biere.id, quantity: 2 }),
+        expect.objectContaining({ budgetLineId: tshirt.id, quantity: 1 }),
       ]),
     );
     expect(order!.sales).toHaveLength(2);
   });
 });
-
-type ValidateOrderVariables = {
-  editionId: number;
-  originId: number;
-  paymentMethod: "cash" | "card";
-  sales: { budgetLineId: number; quantity: number; unitPrice?: number }[];
-};
-
-async function validateOrder(
-  cookie: string,
-  variables: ValidateOrderVariables,
-) {
-  return sendGraphQL<{ validateOrder: { id: number } | null }>({
-    query: VALIDATE_ORDER,
-    cookie,
-    variables,
-  });
-}
-
-async function getOrders(cookie: string, editionId: number) {
-  const { data, errors } = await sendGraphQL<OrdersData>({
-    query: ORDERS,
-    cookie,
-    variables: { editionId },
-  });
-  expect(errors).toBeUndefined();
-  return data!.orders;
-}
 
 describe("Contrôles à l'encaissement", () => {
   it("refuse une vente sur une ligne budgétaire d'une autre édition, sans rien enregistrer", async () => {

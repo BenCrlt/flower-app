@@ -2,48 +2,17 @@ import { describe, expect, it } from "vitest";
 import { sendGraphQL } from "../utils/app.js";
 import { signIn } from "../utils/auth.js";
 import {
+  closeEdition,
+  getEditions,
+  NEXT_EDITION,
+  validateOrder,
+} from "../utils/documents.js";
+import {
   createBudgetLine,
   createEdition,
   createOrigin,
   createUser,
 } from "../utils/factories.js";
-
-const EDITIONS = /* GraphQL */ `
-  query Editions {
-    editions {
-      id
-      name
-      active
-      openingBalance
-    }
-  }
-`;
-
-type EditionsData = {
-  editions: {
-    id: number;
-    name: string;
-    active: boolean;
-    openingBalance: number;
-  }[];
-};
-
-const VALIDATE_ORDER = /* GraphQL */ `
-  mutation ValidateOrder(
-    $editionId: Float!
-    $originId: Float!
-    $sales: [ValidateOrderSalesInput!]!
-  ) {
-    validateOrder(
-      editionId: $editionId
-      originId: $originId
-      paymentMethod: cash
-      sales: $sales
-    ) {
-      id
-    }
-  }
-`;
 
 const ADD_VENDOR = /* GraphQL */ `
   mutation AddVendor($name: String!) {
@@ -71,22 +40,6 @@ const ADD_INVOICE = /* GraphQL */ `
       payments: $payments
     ) {
       id
-    }
-  }
-`;
-
-const CLOSE_EDITION = /* GraphQL */ `
-  mutation CloseEdition($editionId: Float!, $incomeAdjustment: Float) {
-    closeEdition(
-      editionId: $editionId
-      incomeAdjustment: $incomeAdjustment
-      nextEditionName: "Édition suivante"
-      nextEditionStartDate: "2027-06-26T14:00:00.000Z"
-      nextEditionEndDate: "2027-06-27T10:00:00.000Z"
-    ) {
-      id
-      active
-      openingBalance
     }
   }
 `;
@@ -132,14 +85,11 @@ describe("Solde d'ouverture", () => {
     const cookie = await signIn(tresorier);
 
     // Réel des recettes : 2 × 12,25 = 24,50 €
-    const order = await sendGraphQL({
-      query: VALIDATE_ORDER,
-      cookie,
-      variables: {
-        editionId: edition.id,
-        originId: bar.id,
-        sales: [{ budgetLineId: biere.id, quantity: 2 }],
-      },
+    const order = await validateOrder(cookie, {
+      editionId: edition.id,
+      originId: bar.id,
+      paymentMethod: "cash",
+      sales: [{ budgetLineId: biere.id, quantity: 2 }],
     });
     expect(order.errors).toBeUndefined();
 
@@ -163,24 +113,14 @@ describe("Solde d'ouverture", () => {
     expect(invoice.errors).toBeUndefined();
 
     // 1 000,00 + 24,50 + 250,00 − 40,01 = 1 234,49 €
-    const closing = await sendGraphQL<{
-      closeEdition: { id: number; active: boolean; openingBalance: number };
-    }>({
-      query: CLOSE_EDITION,
-      cookie,
-      variables: { editionId: edition.id, incomeAdjustment: 250 },
-    });
+    const closing = await closeEdition(cookie, edition.id, 250);
     expect(closing.errors).toBeUndefined();
 
-    const { data } = await sendGraphQL<EditionsData>({
-      query: EDITIONS,
-      cookie,
-    });
-    const nextEdition = data!.editions.find(
-      (candidate) => candidate.id === closing.data!.closeEdition.id,
+    const nextEdition = (await getEditions(cookie)).find(
+      (candidate) => candidate.id === closing.data!.closeEdition!.id,
     );
     expect(nextEdition).toMatchObject({
-      name: "Édition suivante",
+      name: NEXT_EDITION.nextEditionName,
       active: true,
       openingBalance: 1234.49,
     });
@@ -211,11 +151,7 @@ describe("Solde d'ouverture", () => {
       variables: { id: edition.id, openingBalance: 99.99 },
     });
 
-    const { data } = await sendGraphQL<EditionsData>({
-      query: EDITIONS,
-      cookie,
-    });
-    expect(data?.editions).toEqual([
+    expect(await getEditions(cookie)).toEqual([
       expect.objectContaining({ id: edition.id, openingBalance: 99.99 }),
     ]);
   });

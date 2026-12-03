@@ -4,54 +4,18 @@ import type {
   Edition,
   OrderOrigin,
 } from "../../src/db/schema/index.js";
-import { sendGraphQL } from "../utils/app.js";
 import { signIn } from "../utils/auth.js";
+import {
+  getOrders as getEditionOrders,
+  validateOrder as sendValidateOrder,
+  type ValidateOrderVariables,
+} from "../utils/documents.js";
 import {
   createBudgetLine,
   createEdition,
   createOrigin,
   createUser,
 } from "../utils/factories.js";
-
-const VALIDATE_ORDER = /* GraphQL */ `
-  mutation ValidateOrder(
-    $editionId: Float!
-    $originId: Float!
-    $paymentMethod: ValidateOrderPaymentMethodInput!
-    $sales: [ValidateOrderSalesInput!]!
-  ) {
-    validateOrder(
-      editionId: $editionId
-      originId: $originId
-      paymentMethod: $paymentMethod
-      sales: $sales
-    ) {
-      id
-    }
-  }
-`;
-
-const ORDERS = /* GraphQL */ `
-  query Orders($editionId: Float!) {
-    orders(editionId: $editionId) {
-      totalAmount
-      sales {
-        budgetLineId
-        quantity
-        unitPrice
-      }
-    }
-  }
-`;
-
-type OrdersData = {
-  orders: {
-    totalAmount: number;
-    sales: { budgetLineId: number; quantity: number; unitPrice: string }[];
-  }[];
-};
-
-type SaleInput = { budgetLineId: number; quantity: number; unitPrice?: number };
 
 type Caisse = {
   edition: Edition;
@@ -79,26 +43,29 @@ async function createCaisse(): Promise<Caisse> {
   return { edition, don, biere, bar, cookie };
 }
 
-async function validateOrder(caisse: Caisse, sales: SaleInput[]) {
-  return sendGraphQL<{ validateOrder: { id: number } }>({
-    query: VALIDATE_ORDER,
-    cookie: caisse.cookie,
-    variables: {
-      editionId: caisse.edition.id,
-      originId: caisse.bar.id,
-      paymentMethod: "cash",
-      sales,
-    },
+async function validateOrder(
+  caisse: Caisse,
+  sales: ValidateOrderVariables["sales"],
+) {
+  return sendValidateOrder(caisse.cookie, {
+    editionId: caisse.edition.id,
+    originId: caisse.bar.id,
+    paymentMethod: "cash",
+    sales,
   });
 }
 
+/** Commandes de la caisse : total et ventes (ligne, quantité, prix). */
 async function getOrders(caisse: Caisse) {
-  const { data } = await sendGraphQL<OrdersData>({
-    query: ORDERS,
-    cookie: caisse.cookie,
-    variables: { editionId: caisse.edition.id },
-  });
-  return data!.orders;
+  const orders = await getEditionOrders(caisse.cookie, caisse.edition.id);
+  return orders.map(({ totalAmount, sales }) => ({
+    totalAmount,
+    sales: sales.map(({ budgetLineId, quantity, unitPrice }) => ({
+      budgetLineId,
+      quantity,
+      unitPrice,
+    })),
+  }));
 }
 
 describe("Vente à prix libre (caisse)", () => {

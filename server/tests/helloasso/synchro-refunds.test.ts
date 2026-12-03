@@ -1,151 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sendGraphQL } from "../utils/app.js";
-import { signIn } from "../utils/auth.js";
-import {
-  createBudgetLine,
-  createEdition,
-  createHelloAssoConfig,
-  createUser,
-} from "../utils/factories.js";
 import { fakeHelloAsso } from "./fake-helloasso.js";
+import { setUpFestival } from "./festival.js";
 import {
   canceledOrder,
   canceledVersionOf,
-  FORM_SLUG,
   paidOrder,
   partiallyRefundedOrder,
   partiallyRefundedVersionOf,
   refundedOrder,
   refundedVersionOf,
   secondPaidOrder,
-  TIER_PASS_SAMEDI,
-  TIER_PASS_WEEKEND,
 } from "./fixtures/orders.js";
-
-const SYNCHRO_SALES = /* GraphQL */ `
-  mutation SynchroSales(
-    $helloAssoConfigId: Float!
-    $from: String!
-    $to: String!
-  ) {
-    synchroSales(helloAssoConfigId: $helloAssoConfigId, from: $from, to: $to) {
-      id
-    }
-  }
-`;
-
-const ORDERS = /* GraphQL */ `
-  query Orders($editionId: Float!) {
-    orders(editionId: $editionId) {
-      helloAssoOrderId
-      sales {
-        helloAssoSaleItemId
-        cancelledAt
-        cancelledById
-      }
-    }
-  }
-`;
-
-const BUDGET_LINES = /* GraphQL */ `
-  query BudgetLines($editionId: Float!) {
-    budgetLines(editionId: $editionId) {
-      name
-      realCost
-    }
-  }
-`;
-
-const CLOSE_EDITION = /* GraphQL */ `
-  mutation CloseEdition($editionId: Float!) {
-    closeEdition(
-      editionId: $editionId
-      nextEditionName: "Flower 2027"
-      nextEditionStartDate: "2027-06-26T14:00:00.000Z"
-      nextEditionEndDate: "2027-06-27T10:00:00.000Z"
-    ) {
-      id
-    }
-  }
-`;
-
-type Sale = {
-  helloAssoSaleItemId: number | null;
-  cancelledAt: string | null;
-  cancelledById: string | null;
-};
-
-type OrdersData = {
-  orders: { helloAssoOrderId: number | null; sales: Sale[] }[];
-};
-
-const MAY_2026 = { from: "2026-05-01", to: "2026-06-01" };
-
-async function setUpFestival() {
-  const edition = await createEdition();
-  await createBudgetLine({
-    editionId: edition.id,
-    name: "Pass samedi",
-    helloAssoProductId: TIER_PASS_SAMEDI,
-  });
-  await createBudgetLine({
-    editionId: edition.id,
-    name: "Pass week-end",
-    helloAssoProductId: TIER_PASS_WEEKEND,
-  });
-  const config = await createHelloAssoConfig({
-    editionId: edition.id,
-    formSlug: FORM_SLUG,
-  });
-  const cookie = await signIn(await createUser());
-
-  async function synchronize() {
-    const response = await sendGraphQL<{ synchroSales: { id: number }[] }>({
-      query: SYNCHRO_SALES,
-      cookie,
-      variables: { helloAssoConfigId: config.id, ...MAY_2026 },
-    });
-    expect(response.errors).toBeUndefined();
-    return response.data!.synchroSales;
-  }
-
-  /** Ventes de la commande HelloAsso `helloAssoOrderId`, par article. */
-  async function getSales(helloAssoOrderId: number) {
-    const { data, errors } = await sendGraphQL<OrdersData>({
-      query: ORDERS,
-      cookie,
-      variables: { editionId: edition.id },
-    });
-    expect(errors).toBeUndefined();
-    const order = data!.orders.find(
-      (candidate) => candidate.helloAssoOrderId === helloAssoOrderId,
-    );
-    return new Map(
-      (order?.sales ?? []).map((sale) => [sale.helloAssoSaleItemId, sale]),
-    );
-  }
-
-  async function getRealCosts() {
-    const { data, errors } = await sendGraphQL<{
-      budgetLines: { name: string; realCost: number | null }[];
-    }>({ query: BUDGET_LINES, cookie, variables: { editionId: edition.id } });
-    expect(errors).toBeUndefined();
-    return Object.fromEntries(
-      data!.budgetLines.map(({ name, realCost }) => [name, realCost ?? 0]),
-    );
-  }
-
-  async function closeEdition() {
-    const { errors } = await sendGraphQL({
-      query: CLOSE_EDITION,
-      cookie,
-      variables: { editionId: edition.id },
-    });
-    expect(errors).toBeUndefined();
-  }
-
-  return { synchronize, getSales, getRealCosts, closeEdition };
-}
 
 const cancelledByHelloAsso = {
   cancelledAt: expect.any(String),
