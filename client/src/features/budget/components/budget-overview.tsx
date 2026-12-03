@@ -16,7 +16,7 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { LineTypeEnum } from "@/generated/graphql";
 import { ReceiptText } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   formatGap,
   formatSignedEuros,
@@ -67,6 +67,7 @@ export function BudgetOverview({
   showGapInPercent: boolean;
 }) {
   const [detailOpen, setDetailOpen] = useState(false);
+  const titleId = useId();
   const estimatedTotal = rows.reduce(
     (total, row) => total + getEstimatedAmount(row),
     0,
@@ -84,10 +85,16 @@ export function BudgetOverview({
 
   return (
     <>
-      <Card className="gap-5 rounded-lg pt-0">
+      <Card
+        role="region"
+        aria-labelledby={titleId}
+        className="gap-5 rounded-lg pt-0"
+      >
         <CardHeader className="border-b pt-5">
           <div>
-            <CardTitle>Vue d'ensemble des {overviewLabel}</CardTitle>
+            <CardTitle id={titleId}>
+              Vue d'ensemble des {overviewLabel}
+            </CardTitle>
             <CardDescription>
               {rows.length} ligne{rows.length > 1 ? "s" : ""} suivie
               {rows.length > 1 ? "s" : ""} pour cette édition
