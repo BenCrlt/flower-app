@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatPriceToEuros } from "@/utils/PriceUtils";
 import { AnimatePresence, motion } from "framer-motion";
 import { ShoppingBag, Trash } from "lucide-react";
+import { useId } from "react";
 import { CartLine } from "../../CashRegisterContext";
 import { useCashRegister } from "../../hooks/useCashRegister";
 
@@ -23,12 +24,17 @@ export const CartPanelDesktop = ({
   onCancelOrder,
 }: Props) => {
   const { onRemoveCartLine } = useCashRegister();
+  const titleId = useId();
 
   return (
-    <Card className="hidden h-full min-h-0 pb-4 md:flex md:flex-col">
+    <Card
+      role="region"
+      aria-labelledby={titleId}
+      className="hidden h-full min-h-0 pb-4 md:flex md:flex-col"
+    >
       <CardHeader className="px-4 sm:px-6">
         <div className="flex items-center justify-between gap-2">
-          <CardTitle>Panier en cours</CardTitle>
+          <CardTitle id={titleId}>Panier en cours</CardTitle>
           <motion.div
             layout
             transition={{ type: "spring", stiffness: 560, damping: 30 }}
@@ -100,9 +106,9 @@ export const CartPanelDesktop = ({
         </AnimatePresence>
       </CardContent>
       <div className="mt-auto space-y-3 px-4 sm:px-6">
-        <div className="flex items-center justify-between border-t pt-3">
-          <span className="text-sm text-muted-foreground">Total</span>
-          <div className="relative h-7 min-w-24 overflow-hidden text-right">
+        <dl className="flex items-center justify-between border-t pt-3">
+          <dt className="text-sm text-muted-foreground">Total</dt>
+          <dd className="relative h-7 min-w-24 overflow-hidden text-right">
             <AnimatePresence mode="wait" initial={false}>
               <motion.span
                 key={totalPrice}
@@ -115,8 +121,8 @@ export const CartPanelDesktop = ({
                 {formatPriceToEuros(totalPrice)}
               </motion.span>
             </AnimatePresence>
-          </div>
-        </div>
+          </dd>
+        </dl>
         <Button
           className="w-full"
           disabled={!cartItems.length}

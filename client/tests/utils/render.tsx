@@ -1,3 +1,4 @@
+import { Toaster } from "@/components/ui/sonner";
 import { EditionProvider } from "@/features/edition/EditionProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -11,8 +12,8 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
 /**
- * Renders a screen the way the app does: real query client, a router, and the
- * edition provider (which loads the editions through GraphQL).
+ * Renders a screen the way the app does: real query client, a router, the
+ * edition provider (which loads the editions through GraphQL) and the toaster.
  */
 export function renderScreen(screen: ReactNode) {
   const queryClient = new QueryClient({
@@ -30,6 +31,7 @@ export function renderScreen(screen: ReactNode) {
     ...render(
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
+        <Toaster />
       </QueryClientProvider>,
     ),
   };
