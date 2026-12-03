@@ -33,3 +33,6 @@ pnpm test                 # ou pnpm test:watch
 - Aucun test n'atteint une API externe : toute requête vers un hôte non local
   sans handler MSW échoue. Ajouter les réponses simulées avec
   `mswServer.use(...)` dans le test.
+- `tests/helloasso/` : faux HelloAsso (`fake-helloasso.ts` : jeton OAuth et
+  commandes paginées) et réponses enregistrées de l'API v5 (`fixtures/`, avec
+  les valeurs d'état vérifiées et les points encore à confirmer).

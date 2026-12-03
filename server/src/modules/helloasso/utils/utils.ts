@@ -4,25 +4,32 @@ import { OrderOrigin, orderOriginsTable } from "../../../db/schema/index.js";
 
 export const HELLO_ASSO_ORIGIN_NAME = "HelloAsso";
 
-export async function getHelloAssoOrigin(): Promise<OrderOrigin> {
-  const helloAssoOrigin = await db.query.orderOriginsTable.findFirst({
+function findHelloAssoOrigin(): Promise<OrderOrigin | undefined> {
+  return db.query.orderOriginsTable.findFirst({
     where: eq(orderOriginsTable.name, HELLO_ASSO_ORIGIN_NAME),
   });
+}
 
-  if (helloAssoOrigin) {
-    return helloAssoOrigin;
+/**
+ * Origine « HelloAsso », créée au premier besoin. Sûre en concurrence : si deux
+ * synchronisations parallèles la créent en même temps, la seconde réutilise
+ * celle de la première (le nom est unique).
+ */
+export async function getHelloAssoOrigin(): Promise<OrderOrigin> {
+  const existingOrigin = await findHelloAssoOrigin();
+  if (existingOrigin) {
+    return existingOrigin;
   }
 
-  const [newHelloAssoOrigin] = await db
+  await db
     .insert(orderOriginsTable)
-    .values({
-      name: HELLO_ASSO_ORIGIN_NAME,
-    })
-    .returning();
+    .values({ name: HELLO_ASSO_ORIGIN_NAME })
+    .onConflictDoNothing({ target: orderOriginsTable.name });
 
-  if (!newHelloAssoOrigin) {
+  const helloAssoOrigin = await findHelloAssoOrigin();
+  if (!helloAssoOrigin) {
     throw new Error("[HelloAsso] getHelloAssoOrigin: Failed to create origin");
   }
 
-  return newHelloAssoOrigin;
+  return helloAssoOrigin;
 }

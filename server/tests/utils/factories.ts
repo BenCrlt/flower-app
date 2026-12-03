@@ -4,11 +4,13 @@ import {
   budgetCategoriesTable,
   budgetLinesTable,
   editionsTable,
+  helloAssoConfigTable,
   orderOriginBudgetLinesTable,
   orderOriginsTable,
   user,
   type BudgetLine,
   type Edition,
+  type HelloAssoConfig,
   type OrderOrigin,
 } from "../../src/db/schema/index.js";
 import { auth } from "../../src/utils/auth.js";
@@ -121,4 +123,18 @@ export async function createUser({
   });
   await db.update(user).set({ username }).where(eq(user.id, created.user.id));
   return { id: created.user.id, username, password, role };
+}
+
+export async function createHelloAssoConfig({
+  editionId,
+  formSlug = "flower-music-festival",
+}: {
+  editionId: number;
+  formSlug?: string;
+}): Promise<HelloAssoConfig> {
+  const [config] = await db
+    .insert(helloAssoConfigTable)
+    .values({ editionId, formSlug })
+    .returning();
+  return config!;
 }
