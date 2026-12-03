@@ -1,7 +1,7 @@
 import { and, inArray, sql } from "drizzle-orm";
 import { db } from "../../../db/index.js";
 import { salesTable } from "../../../db/schema/sales.js";
-import { isSaleNotCancelled } from "../../sale/utils/saleLineAmountSql.js";
+import { isSaleNotCancelled } from "../../sale/utils/isSaleNotCancelled.js";
 
 export const loadSalesCount = async (
   budgetLineIds: number[],

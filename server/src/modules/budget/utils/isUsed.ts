@@ -20,5 +20,7 @@ export const areBudgetCategoriesUsed = async (
   return categoryIds.map((id) => usedCategoryIds.has(id));
 };
 
-export const isBudgetCategoryUsed = async (categoryId: number): Promise<boolean> =>
+export const isBudgetCategoryUsed = async (
+  categoryId: number,
+): Promise<boolean> =>
   areBudgetCategoriesUsed([categoryId]).then((result) => result[0] ?? false);

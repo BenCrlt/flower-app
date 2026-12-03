@@ -1,44 +1,25 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { db } from "../../src/db/index.js";
+import {
+  editionsTable,
+  ordersTable,
+  salesTable,
+} from "../../src/db/schema/index.js";
 import { sendGraphQL } from "../utils/app.js";
 import { signIn } from "../utils/auth.js";
+import { waitForLockWait } from "../utils/database.js";
+import {
+  closeEdition,
+  getEditions as getAllEditions,
+} from "../utils/documents.js";
 import {
   createBudgetLine,
   createEdition,
   createOrder,
+  createOrigin,
   createUser,
 } from "../utils/factories.js";
-
-const CLOSE_EDITION = /* GraphQL */ `
-  mutation CloseEdition(
-    $editionId: Float!
-    $incomeAdjustment: Float
-    $nextEditionName: String!
-    $nextEditionStartDate: String!
-    $nextEditionEndDate: String!
-  ) {
-    closeEdition(
-      editionId: $editionId
-      incomeAdjustment: $incomeAdjustment
-      nextEditionName: $nextEditionName
-      nextEditionStartDate: $nextEditionStartDate
-      nextEditionEndDate: $nextEditionEndDate
-    ) {
-      id
-      name
-      active
-    }
-  }
-`;
-
-const EDITIONS = /* GraphQL */ `
-  query Editions {
-    editions {
-      id
-      name
-      active
-    }
-  }
-`;
 
 const CLOSED_EDITION_INCOME = /* GraphQL */ `
   query ClosedEditionIncome($editionId: Float!) {
@@ -59,8 +40,6 @@ const CLOSED_EDITION_INCOME = /* GraphQL */ `
   }
 `;
 
-type Edition = { id: number; name: string; active: boolean };
-
 type ClosedEditionIncomeData = {
   edition: { totalIncome: number } | null;
   orders: {
@@ -73,34 +52,10 @@ type ClosedEditionIncomeData = {
   }[];
 };
 
-const NEXT_EDITION = {
-  nextEditionName: "Flower 2027",
-  nextEditionStartDate: "2027-06-26T14:00:00.000Z",
-  nextEditionEndDate: "2027-06-27T10:00:00.000Z",
-};
-
-async function closeEdition(
-  cookie: string,
-  editionId: number,
-  incomeAdjustment?: number,
-) {
-  return sendGraphQL<{ closeEdition: Edition | null }>({
-    query: CLOSE_EDITION,
-    cookie,
-    variables: {
-      editionId,
-      ...(incomeAdjustment !== undefined ? { incomeAdjustment } : {}),
-      ...NEXT_EDITION,
-    },
-  });
-}
-
+/** Éditions : id, nom et active. */
 async function getEditions(cookie: string) {
-  const { data } = await sendGraphQL<{ editions: Edition[] }>({
-    query: EDITIONS,
-    cookie,
-  });
-  return data!.editions;
+  const editions = await getAllEditions(cookie);
+  return editions.map(({ id, name, active }) => ({ id, name, active }));
 }
 
 async function getClosedEditionIncome(cookie: string, editionId: number) {
@@ -251,5 +206,77 @@ describe("Clôture d'édition", () => {
     ]);
     const { orders } = await getClosedEditionIncome(cookie, ancienne.id);
     expect(orders).toEqual([]);
+  });
+
+  it("ne clôture qu'une fois une édition clôturée par deux requêtes simultanées", async () => {
+    const edition = await createEdition();
+    const cookie = await signIn(await createUser());
+
+    const results = await Promise.all([
+      closeEdition(cookie, edition.id, 10),
+      closeEdition(cookie, edition.id, 10),
+    ]);
+
+    const succeeded = results.filter(({ errors }) => !errors);
+    const refused = results.filter(({ errors }) => errors);
+    expect(succeeded).toHaveLength(1);
+    expect(refused.map(({ errors }) => errors?.[0]?.message)).toEqual([
+      "Cette édition n'est pas active",
+    ]);
+    const editions = await getEditions(cookie);
+    expect(editions).toHaveLength(2);
+    const { orders } = await getClosedEditionIncome(cookie, edition.id);
+    expect(orders).toHaveLength(1);
+  });
+
+  it("compte dans le solde de clôture une vente encaissée pendant la clôture", async () => {
+    const edition = await createEdition({ openingBalance: 100 });
+    const biere = await createBudgetLine({ editionId: edition.id });
+    const origin = await createOrigin({ budgetLineIds: [biere.id] });
+    const cookie = await signIn(await createUser());
+
+    // Encaissement en cours : comme validateOrder, il verrouille l'édition
+    // (FOR SHARE) et n'est pas encore validé quand la clôture démarre.
+    let commitOrder!: () => void;
+    const orderCanCommit = new Promise<void>((resolve) => {
+      commitOrder = resolve;
+    });
+    let orderWritten!: () => void;
+    const orderIsWritten = new Promise<void>((resolve) => {
+      orderWritten = resolve;
+    });
+    const pendingOrder = db.transaction(async (tx) => {
+      await tx
+        .select()
+        .from(editionsTable)
+        .where(eq(editionsTable.id, edition.id))
+        .for("share");
+      const [order] = await tx
+        .insert(ordersTable)
+        .values({
+          editionId: edition.id,
+          originId: origin.id,
+          paymentMethod: "cash",
+        })
+        .returning();
+      await tx.insert(salesTable).values({
+        orderId: order!.id,
+        budgetLineId: biere.id,
+        quantity: 3,
+        unitPrice: "10.00",
+      });
+      orderWritten();
+      await orderCanCommit;
+    });
+    await orderIsWritten;
+
+    const closing = closeEdition(cookie, edition.id);
+    await waitForLockWait();
+    commitOrder();
+    await pendingOrder;
+    const { data, errors } = await closing;
+
+    expect(errors).toBeUndefined();
+    expect(data?.closeEdition?.openingBalance).toBe(130);
   });
 });

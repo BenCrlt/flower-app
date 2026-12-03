@@ -13,44 +13,43 @@ interface CancelMutationCallbacks {
 }
 
 /**
- * Une vente annulée ne compte plus dans aucun total (commandes, réel, recettes
- * de l'édition) : toutes les requêtes en cache sont rafraîchies.
+ * Mutation d'annulation. Une vente annulée ne compte plus dans aucun total
+ * (commandes, réel, recettes de l'édition) : toutes les requêtes en cache
+ * sont rafraîchies.
  */
-function useInvalidateAllQueries() {
+function useCancelMutation<TVariables>(
+  mutationKey: string,
+  mutationFn: (variables: TVariables) => Promise<unknown>,
+  { onSuccess, onError }: CancelMutationCallbacks,
+) {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries();
+  return useMutation({
+    mutationKey: [mutationKey],
+    mutationFn,
+    onSuccess: () => {
+      queryClient.invalidateQueries();
+      onSuccess?.();
+    },
+    onError,
+  });
 }
 
-export function useCancelSaleMutation({
-  onSuccess,
-  onError,
-}: CancelMutationCallbacks = {}) {
-  const invalidateAllQueries = useInvalidateAllQueries();
-  return useMutation({
-    mutationKey: ["cancelSale"],
-    mutationFn: (variables: CancelSaleMutationVariables) =>
+export function useCancelSaleMutation(callbacks: CancelMutationCallbacks = {}) {
+  return useCancelMutation(
+    "cancelSale",
+    (variables: CancelSaleMutationVariables) =>
       gqlFetch({ document: CancelSaleDocument, variables }),
-    onSuccess: () => {
-      invalidateAllQueries();
-      onSuccess?.();
-    },
-    onError,
-  });
+    callbacks,
+  );
 }
 
-export function useCancelOrderMutation({
-  onSuccess,
-  onError,
-}: CancelMutationCallbacks = {}) {
-  const invalidateAllQueries = useInvalidateAllQueries();
-  return useMutation({
-    mutationKey: ["cancelOrder"],
-    mutationFn: (variables: CancelOrderMutationVariables) =>
+export function useCancelOrderMutation(
+  callbacks: CancelMutationCallbacks = {},
+) {
+  return useCancelMutation(
+    "cancelOrder",
+    (variables: CancelOrderMutationVariables) =>
       gqlFetch({ document: CancelOrderDocument, variables }),
-    onSuccess: () => {
-      invalidateAllQueries();
-      onSuccess?.();
-    },
-    onError,
-  });
+    callbacks,
+  );
 }

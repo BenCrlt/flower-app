@@ -1,7 +1,8 @@
 import { and, inArray, sql } from "drizzle-orm";
 import { salesTable } from "../../../db/schema/sales.js";
 import { db } from "../../../index.js";
-import { isSaleNotCancelled, saleLineAmountSql } from "./saleLineAmountSql.js";
+import { isSaleNotCancelled } from "./isSaleNotCancelled.js";
+import { saleLineAmountSql } from "./saleLineAmountSql.js";
 
 export async function loadTotalAmount(orderIds: number[]): Promise<number[]> {
   const totalAmountByOrderId = await db

@@ -125,6 +125,23 @@ jobs:
           workdir: server
       - run: pnpm typecheck
 
+  # `pnpm build` = `tsc` : émet dist/ (ce que l'image Docker exécute).
+  server-build:
+    name: Server · build
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          workdir: server
+      - run: pnpm build
+
   server-test:
     name: Server · tests
     needs: changes
@@ -204,6 +221,7 @@ jobs:
       - client-test
       - server-lint
       - server-typecheck
+      - server-build
       - server-test
       - generated
     if: always()

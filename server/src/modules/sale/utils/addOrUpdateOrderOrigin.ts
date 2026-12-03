@@ -1,6 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import z from "zod";
-import { db } from "../../../db/index.js";
+import { db, Transaction } from "../../../db/index.js";
 import {
   budgetLinesTable,
   OrderOrigin,
@@ -15,7 +15,7 @@ export const addOrUpdateOrderOriginInput = z.object({
 });
 
 async function syncOrderOriginBudgetLines(
-  tx: Parameters<Parameters<(typeof db)["transaction"]>[0]>[0],
+  tx: Transaction,
   orderOriginId: number,
   budgetLineIds: number[],
 ): Promise<void> {
@@ -26,9 +26,7 @@ async function syncOrderOriginBudgetLines(
       columns: { id: true },
     });
     if (existing.length !== uniqueIds.length) {
-      throw new Error(
-        "Une ou plusieurs lignes budgétaires sont invalides",
-      );
+      throw new Error("Une ou plusieurs lignes budgétaires sont invalides");
     }
   }
 

@@ -1,15 +1,15 @@
 import { eq, inArray } from "drizzle-orm";
 import z from "zod";
-import { db } from "../../../db/index.js";
+import { db, Transaction } from "../../../db/index.js";
 import {
   BudgetLine,
   budgetLinesTable,
 } from "../../../db/schema/budget-lines.js";
-import { editionsTable } from "../../../db/schema/editions.js";
 import { orderOriginBudgetLinesTable } from "../../../db/schema/order-origin-budget-lines.js";
 import { orderOriginsTable } from "../../../db/schema/order-origins.js";
 import { Order, ordersTable } from "../../../db/schema/orders.js";
 import { salesTable } from "../../../db/schema/sales.js";
+import { lockActiveEdition } from "../../editions/utils/lockEdition.js";
 import { AppGraphQLContext } from "../../graphql/context.js";
 
 const saleUnitPriceSchema = z.number().min(0.01).max(500);
@@ -29,8 +29,6 @@ export const validateOrderInput = z.object({
 
 export type ValidateOrderInput = z.infer<typeof validateOrderInput>;
 
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
 /**
  * Contrôles d'encaissement. Exécutés dans la transaction qui écrit la
  * commande : l'édition est verrouillée (FOR SHARE) pour qu'une clôture
@@ -45,17 +43,7 @@ async function assertOrderIsValid(
     throw new Error("Commande vide : au moins une vente est requise");
   }
 
-  const [edition] = await tx
-    .select()
-    .from(editionsTable)
-    .where(eq(editionsTable.id, editionId))
-    .for("share");
-  if (!edition) {
-    throw new Error(`Édition introuvable : ${editionId}`);
-  }
-  if (!edition.active) {
-    throw new Error(`Édition clôturée : ${edition.name}`);
-  }
+  await lockActiveEdition(tx, editionId);
 
   const [origin] = await tx
     .select()
@@ -82,7 +70,7 @@ async function assertOrderIsValid(
   for (const sale of sales) {
     const budgetLine = budgetLineById.get(sale.budgetLineId);
     if (!budgetLine) {
-      throw new Error(`Ligne budget introuvable : ${sale.budgetLineId}`);
+      throw new Error(`Ligne budgétaire introuvable : ${sale.budgetLineId}`);
     }
 
     if (budgetLine.editionId !== editionId) {

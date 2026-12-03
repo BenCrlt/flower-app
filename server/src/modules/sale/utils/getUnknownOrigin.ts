@@ -1,11 +1,13 @@
 import { eq } from "drizzle-orm";
-import { db } from "../../../db/index.js";
+import { db, Transaction } from "../../../db/index.js";
 import { OrderOrigin, orderOriginsTable } from "../../../db/schema/index.js";
 
 export const UNKNOWN_ORIGIN_NAME = "Inconnu";
 
-export async function getUnknownOrigin(): Promise<OrderOrigin> {
-  const unknownOrigin = await db.query.orderOriginsTable.findFirst({
+export async function getUnknownOrigin(
+  executor: typeof db | Transaction = db,
+): Promise<OrderOrigin> {
+  const unknownOrigin = await executor.query.orderOriginsTable.findFirst({
     where: eq(orderOriginsTable.name, UNKNOWN_ORIGIN_NAME),
   });
 
@@ -13,7 +15,7 @@ export async function getUnknownOrigin(): Promise<OrderOrigin> {
     return unknownOrigin;
   }
 
-  const [newUnknownOrigin] = await db
+  const [newUnknownOrigin] = await executor
     .insert(orderOriginsTable)
     .values({
       name: UNKNOWN_ORIGIN_NAME,

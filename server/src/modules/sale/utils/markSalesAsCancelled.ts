@@ -1,8 +1,6 @@
 import { and, inArray, isNull } from "drizzle-orm";
-import { db } from "../../../db/index.js";
+import { Transaction } from "../../../db/index.js";
 import { Sale, salesTable } from "../../../db/schema/sales.js";
-
-export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export type SaleCancellation = {
   /** Auteur de l'annulation : `null` pour une annulation venue de HelloAsso. */
@@ -18,7 +16,7 @@ export type SaleCancellation = {
  * charge de l'appelant.
  */
 export async function markSalesAsCancelled(
-  tx: Transaction | typeof db,
+  tx: Transaction,
   saleIds: number[],
   { cancelledById, cancelledAt = new Date() }: SaleCancellation,
 ): Promise<Sale[]> {

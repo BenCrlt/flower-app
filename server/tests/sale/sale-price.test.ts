@@ -1,30 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { sendGraphQL } from "../utils/app.js";
 import { signIn } from "../utils/auth.js";
+import { validateOrder } from "../utils/documents.js";
 import {
   createBudgetLine,
   createEdition,
   createOrigin,
   createUser,
 } from "../utils/factories.js";
-
-const VALIDATE_ORDER = /* GraphQL */ `
-  mutation ValidateOrder(
-    $editionId: Float!
-    $originId: Float!
-    $paymentMethod: ValidateOrderPaymentMethodInput!
-    $sales: [ValidateOrderSalesInput!]!
-  ) {
-    validateOrder(
-      editionId: $editionId
-      originId: $originId
-      paymentMethod: $paymentMethod
-      sales: $sales
-    ) {
-      id
-    }
-  }
-`;
 
 const UPDATE_ESTIMATED_UNIT_PRICE = /* GraphQL */ `
   mutation UpdateBudgetLine($id: Float!, $estimatedUnitPrice: Float) {
@@ -69,15 +52,11 @@ describe("Prix de vente figé au moment de la vente", () => {
     const bar = await createOrigin({ budgetLineIds: [biere.id] });
     const cookie = await signIn(await createUser());
 
-    const validation = await sendGraphQL({
-      query: VALIDATE_ORDER,
-      cookie,
-      variables: {
-        editionId: edition.id,
-        originId: bar.id,
-        paymentMethod: "cash",
-        sales: [{ budgetLineId: biere.id, quantity: 2 }],
-      },
+    const validation = await validateOrder(cookie, {
+      editionId: edition.id,
+      originId: bar.id,
+      paymentMethod: "cash",
+      sales: [{ budgetLineId: biere.id, quantity: 2 }],
     });
     expect(validation.errors).toBeUndefined();
 
@@ -112,15 +91,11 @@ describe("Prix de vente figé au moment de la vente", () => {
     const bar = await createOrigin({ budgetLineIds: [don.id] });
     const cookie = await signIn(await createUser());
 
-    const validation = await sendGraphQL({
-      query: VALIDATE_ORDER,
-      cookie,
-      variables: {
-        editionId: edition.id,
-        originId: bar.id,
-        paymentMethod: "card",
-        sales: [{ budgetLineId: don.id, quantity: 1, unitPrice: 12.5 }],
-      },
+    const validation = await validateOrder(cookie, {
+      editionId: edition.id,
+      originId: bar.id,
+      paymentMethod: "card",
+      sales: [{ budgetLineId: don.id, quantity: 1, unitPrice: 12.5 }],
     });
     expect(validation.errors).toBeUndefined();
 

@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import _ from "lodash";
 import z from "zod";
-import { db } from "../../../db/index.js";
+import { db, Transaction } from "../../../db/index.js";
 import {
   BudgetLine,
   budgetLinesTable,
@@ -11,10 +11,8 @@ import {
   Sale,
   salesTable,
 } from "../../../db/schema/index.js";
-import {
-  markSalesAsCancelled,
-  Transaction,
-} from "../../sale/utils/markSalesAsCancelled.js";
+import { lockEditionForShare } from "../../editions/utils/lockEdition.js";
+import { markSalesAsCancelled } from "../../sale/utils/markSalesAsCancelled.js";
 import { HelloAssoApi } from "../api/index.js";
 import { isItemCancelled } from "./isItemCancelled.js";
 import { getHelloAssoOrigin } from "./utils.js";
@@ -105,10 +103,22 @@ export async function synchroOrders({
       paymentMethod: "card",
     }));
 
-    await tx
-      .insert(ordersTable)
-      .values(ordersToCreate)
-      .onConflictDoNothing({ target: [ordersTable.helloAssoOrderId] });
+    // Rien n'est importé dans une édition clôturée : ignoré et signalé, sans
+    // faire échouer la synchronisation (les remboursements suivent la même
+    // règle).
+    const edition = await lockEditionForShare(tx, config.editionId);
+    if (!edition?.active) {
+      await warnOrdersIgnoredInClosedEdition(
+        tx,
+        edition?.name,
+        ordersToImport.map(({ order }) => order.id),
+      );
+    } else {
+      await tx
+        .insert(ordersTable)
+        .values(ordersToCreate)
+        .onConflictDoNothing({ target: [ordersTable.helloAssoOrderId] });
+    }
 
     const persistedOrders = await tx.query.ordersTable.findMany({
       where: inArray(
@@ -147,13 +157,14 @@ export async function synchroOrders({
       }));
     });
 
-    const createdSales = salesToCreate.length
-      ? await tx
-          .insert(salesTable)
-          .values(salesToCreate)
-          .onConflictDoNothing({ target: [salesTable.helloAssoSaleItemId] })
-          .returning()
-      : [];
+    const createdSales =
+      edition?.active && salesToCreate.length
+        ? await tx
+            .insert(salesTable)
+            .values(salesToCreate)
+            .onConflictDoNothing({ target: [salesTable.helloAssoSaleItemId] })
+            .returning()
+        : [];
 
     await cancelSalesOfCancelledItems(
       tx,
@@ -167,6 +178,29 @@ export async function synchroOrders({
 
     return createdSales;
   });
+}
+
+/** Signale dans les logs les nouvelles commandes non importées. */
+async function warnOrdersIgnoredInClosedEdition(
+  tx: Transaction,
+  editionName: string | undefined,
+  helloAssoOrderIds: number[],
+): Promise<void> {
+  const knownOrders = await tx
+    .select({ helloAssoOrderId: ordersTable.helloAssoOrderId })
+    .from(ordersTable)
+    .where(inArray(ordersTable.helloAssoOrderId, helloAssoOrderIds));
+  const knownOrderIds = new Set(
+    knownOrders.map((order) => order.helloAssoOrderId),
+  );
+
+  for (const helloAssoOrderId of helloAssoOrderIds) {
+    if (!knownOrderIds.has(helloAssoOrderId)) {
+      console.warn(
+        `[HelloAsso] SynchroOrders: commande ignorée sur l'édition clôturée « ${editionName} » (commande HelloAsso ${helloAssoOrderId})`,
+      );
+    }
+  }
 }
 
 /**

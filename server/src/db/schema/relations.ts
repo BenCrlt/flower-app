@@ -77,16 +77,19 @@ export const invoicesRelations = relations(invoicesTable, ({ one, many }) => ({
   invoiceFiles: many(invoiceFilesTable),
 }));
 
-export const invoiceFilesRelations = relations(invoiceFilesTable, ({ one }) => ({
-  invoice: one(invoicesTable, {
-    fields: [invoiceFilesTable.invoiceId],
-    references: [invoicesTable.id],
+export const invoiceFilesRelations = relations(
+  invoiceFilesTable,
+  ({ one }) => ({
+    invoice: one(invoicesTable, {
+      fields: [invoiceFilesTable.invoiceId],
+      references: [invoicesTable.id],
+    }),
+    uploadedBy: one(user, {
+      fields: [invoiceFilesTable.uploadedById],
+      references: [user.id],
+    }),
   }),
-  uploadedBy: one(user, {
-    fields: [invoiceFilesTable.uploadedById],
-    references: [user.id],
-  }),
-}));
+);
 
 export const googleDriveConfigRelations = relations(
   googleDriveConfigTable,

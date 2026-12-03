@@ -1,112 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { sendGraphQL } from "../utils/app.js";
-import { signIn } from "../utils/auth.js";
-import {
-  createBudgetLine,
-  createEdition,
-  createHelloAssoConfig,
-  createUser,
-} from "../utils/factories.js";
+import { createBudgetLine } from "../utils/factories.js";
 import { fakeHelloAsso } from "./fake-helloasso.js";
+import { MAY_2026, setUpFestival } from "./festival.js";
 import {
-  FORM_SLUG,
   manyPaidOrders,
   orderWithUnmappedItem,
   paidOrder,
   secondPaidOrder,
   thirdPaidOrder,
   TIER_PARKING,
-  TIER_PASS_SAMEDI,
-  TIER_PASS_WEEKEND,
 } from "./fixtures/orders.js";
 
-const SYNCHRO_SALES = /* GraphQL */ `
-  mutation SynchroSales(
-    $helloAssoConfigId: Float!
-    $from: String!
-    $to: String!
-  ) {
-    synchroSales(helloAssoConfigId: $helloAssoConfigId, from: $from, to: $to) {
-      id
-    }
-  }
-`;
-
-const ORDERS = /* GraphQL */ `
-  query Orders($editionId: Float!) {
-    orders(editionId: $editionId) {
-      helloAssoOrderId
-      paymentMethod
-      origin {
-        name
-      }
-      sales {
-        helloAssoSaleItemId
-        budgetLineId
-        quantity
-      }
-    }
-  }
-`;
-
-type OrdersData = {
-  orders: {
-    helloAssoOrderId: number | null;
-    paymentMethod: string;
-    origin: { name: string } | null;
-    sales: {
-      helloAssoSaleItemId: number | null;
-      budgetLineId: number;
-      quantity: number;
-    }[];
-  }[];
-};
-
 const byNumber = (a: number | null, b: number | null) => (a ?? 0) - (b ?? 0);
-
-const MAY_2026 = { from: "2026-05-01", to: "2026-06-01" };
-
-/** Édition reliée au formulaire HelloAsso, tarifs pass rattachés à des lignes. */
-async function setUpFestival() {
-  const edition = await createEdition();
-  const passSamedi = await createBudgetLine({
-    editionId: edition.id,
-    name: "Pass samedi",
-    helloAssoProductId: TIER_PASS_SAMEDI,
-  });
-  const passWeekend = await createBudgetLine({
-    editionId: edition.id,
-    name: "Pass week-end",
-    helloAssoProductId: TIER_PASS_WEEKEND,
-  });
-  const config = await createHelloAssoConfig({
-    editionId: edition.id,
-    formSlug: FORM_SLUG,
-  });
-  const cookie = await signIn(await createUser());
-
-  async function synchronize(period: { from: string; to: string }) {
-    const response = await sendGraphQL<{ synchroSales: { id: number }[] }>({
-      query: SYNCHRO_SALES,
-      cookie,
-      variables: { helloAssoConfigId: config.id, ...period },
-    });
-    expect(response.errors).toBeUndefined();
-    return response;
-  }
-
-  async function getOrders() {
-    const { data, errors } = await sendGraphQL<OrdersData>({
-      query: ORDERS,
-      cookie,
-      variables: { editionId: edition.id },
-    });
-    expect(errors).toBeUndefined();
-    return data!.orders;
-  }
-
-  return { edition, passSamedi, passWeekend, synchronize, getOrders };
-}
 
 describe("Synchronisation HelloAsso", () => {
   it("importe une commande payée avec ses ventes", async () => {
@@ -125,16 +30,16 @@ describe("Synchronisation HelloAsso", () => {
     });
     expect(orders[0]!.sales).toEqual(
       expect.arrayContaining([
-        {
+        expect.objectContaining({
           helloAssoSaleItemId: paidOrder.items[0]!.id,
           budgetLineId: passSamedi.id,
           quantity: 1,
-        },
-        {
+        }),
+        expect.objectContaining({
           helloAssoSaleItemId: paidOrder.items[1]!.id,
           budgetLineId: passWeekend.id,
           quantity: 1,
-        },
+        }),
       ]),
     );
     expect(orders[0]!.sales).toHaveLength(2);
@@ -147,7 +52,7 @@ describe("Synchronisation HelloAsso", () => {
 
     const secondRun = await synchronize(MAY_2026);
 
-    expect(secondRun.data?.synchroSales).toEqual([]);
+    expect(secondRun).toEqual([]);
     const orders = await getOrders();
     expect(
       orders.map((order) => order.helloAssoOrderId).sort(byNumber),
@@ -216,11 +121,13 @@ describe("Synchronisation HelloAsso", () => {
     expect(ordersAfter).toHaveLength(1);
     expect(ordersAfter[0]!.helloAssoOrderId).toBe(orderWithUnmappedItem.id);
     expect(ordersAfter[0]!.sales).toHaveLength(2);
-    expect(ordersAfter[0]!.sales).toContainEqual({
-      helloAssoSaleItemId: parkingItem!.id,
-      budgetLineId: parking.id,
-      quantity: 1,
-    });
+    expect(ordersAfter[0]!.sales).toContainEqual(
+      expect.objectContaining({
+        helloAssoSaleItemId: parkingItem!.id,
+        budgetLineId: parking.id,
+        quantity: 1,
+      }),
+    );
   });
 
   it("importe les commandes de toutes les pages de résultats", async () => {

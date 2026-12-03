@@ -32,10 +32,7 @@ export function assertIsAdmin(context: AppGraphQLContext): void {
 }
 
 export function resolveWithContext<TInput, TOutput>(
-  fn: (
-    input: TInput,
-    context: AppGraphQLContext,
-  ) => Promise<TOutput> | TOutput,
+  fn: (input: TInput, context: AppGraphQLContext) => Promise<TOutput> | TOutput,
 ): (
   input: TInput,
   payload: ResolverPayload | undefined,
