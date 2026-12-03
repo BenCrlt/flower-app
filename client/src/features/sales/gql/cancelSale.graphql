@@ -1,0 +1,6 @@
+mutation cancelSale($saleId: Float!) {
+  cancelSale(saleId: $saleId) {
+    id
+    cancelledAt
+  }
+}

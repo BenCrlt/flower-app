@@ -1,0 +1,5 @@
+mutation cancelOrder($orderId: Float!) {
+  cancelOrder(orderId: $orderId) {
+    id
+  }
+}

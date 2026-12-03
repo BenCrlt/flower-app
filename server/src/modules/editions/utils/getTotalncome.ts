@@ -1,8 +1,11 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../../db/index.js";
 import { budgetLinesTable } from "../../../db/schema/budget-lines.js";
 import { salesTable } from "../../../db/schema/sales.js";
-import { saleLineAmountSql } from "../../sale/utils/saleLineAmountSql.js";
+import {
+  isSaleNotCancelled,
+  saleLineAmountSql,
+} from "../../sale/utils/saleLineAmountSql.js";
 
 export const loadTotalIncome = async (editionIds: number[]) => {
   const totalIncomeByEditionId = await db
@@ -12,7 +15,9 @@ export const loadTotalIncome = async (editionIds: number[]) => {
     })
     .from(budgetLinesTable)
     .innerJoin(salesTable, eq(budgetLinesTable.id, salesTable.budgetLineId))
-    .where(inArray(budgetLinesTable.editionId, editionIds))
+    .where(
+      and(inArray(budgetLinesTable.editionId, editionIds), isSaleNotCancelled),
+    )
     .groupBy(budgetLinesTable.editionId)
     .execute()
     .then((results) => {

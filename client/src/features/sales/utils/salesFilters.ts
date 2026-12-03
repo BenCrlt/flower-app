@@ -1,4 +1,5 @@
 import { GetOrdersQuery } from "@/generated/graphql";
+import { isSaleCancelled } from "./saleCancellation";
 
 export type OrderSale = GetOrdersQuery["orders"][number]["sales"][number];
 
@@ -37,14 +38,21 @@ export function orderMatchesChartFilters(
   );
 }
 
+/** Ventes des graphiques : les ventes annulées ne comptent pas. */
 export function filterSalesForChart(
   orders: GetOrdersQuery["orders"],
   selectedCategoryIds: number[],
   selectedBudgetLineIds: number[],
 ): OrderSale[] {
   return orders.flatMap((order) =>
-    order.sales.filter((sale) =>
-      saleMatchesChartFilters(sale, selectedCategoryIds, selectedBudgetLineIds),
+    order.sales.filter(
+      (sale) =>
+        !isSaleCancelled(sale) &&
+        saleMatchesChartFilters(
+          sale,
+          selectedCategoryIds,
+          selectedBudgetLineIds,
+        ),
     ),
   );
 }
