@@ -3,6 +3,7 @@ import _ from "lodash";
 import z from "zod";
 import { db } from "../../../db/index.js";
 import {
+  BudgetLine,
   budgetLinesTable,
   helloAssoConfigTable,
   ordersTable,
@@ -54,10 +55,10 @@ export async function synchroOrders({
     .then((rows) =>
       rows.reduce((map, row) => {
         if (row.helloAssoProductId) {
-          map.set(row.helloAssoProductId, row.id);
+          map.set(row.helloAssoProductId, row);
         }
         return map;
-      }, new Map<number, number>()),
+      }, new Map<number, BudgetLine>()),
     );
 
   if (!budgetLinesByHelloAssoProductId.size) {
@@ -113,8 +114,8 @@ export async function synchroOrders({
           return [];
         }
 
-        const budgetLineId = budgetLinesByHelloAssoProductId.get(item.tierId);
-        if (!budgetLineId) {
+        const budgetLine = budgetLinesByHelloAssoProductId.get(item.tierId);
+        if (!budgetLine) {
           return [];
         }
 
@@ -122,7 +123,9 @@ export async function synchroOrders({
           helloAssoSaleItemId: item.id,
           quantity: 1,
           executedAt: new Date(order.date),
-          budgetLineId,
+          budgetLineId: budgetLine.id,
+          // Provisoire : remplacé par le montant réel HelloAsso (#74).
+          unitPrice: budgetLine.estimatedUnitPrice,
           orderId,
         };
       });
