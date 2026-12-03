@@ -6,10 +6,8 @@ import {
   paymentsTable,
 } from "../../../db/schema/index.js";
 import { salesTable } from "../../../db/schema/sales.js";
-import {
-  isSaleNotCancelled,
-  saleLineAmountSql,
-} from "../../sale/utils/saleLineAmountSql.js";
+import { isSaleNotCancelled } from "../../sale/utils/isSaleNotCancelled.js";
+import { saleLineAmountSql } from "../../sale/utils/saleLineAmountSql.js";
 
 type BudgetLineRef = {
   id: number;

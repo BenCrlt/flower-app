@@ -9,10 +9,8 @@ import {
   paymentsTable,
   salesTable,
 } from "../../../db/schema/index.js";
-import {
-  isSaleNotCancelled,
-  saleLineAmountSql,
-} from "../../sale/utils/saleLineAmountSql.js";
+import { isSaleNotCancelled } from "../../sale/utils/isSaleNotCancelled.js";
+import { saleLineAmountSql } from "../../sale/utils/saleLineAmountSql.js";
 
 export const statsByCategoryOutput = z.array(
   z.object({
