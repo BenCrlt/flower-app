@@ -22,6 +22,11 @@ export const closeEditionInput = z.object({
   nextEditionEndDate: z.string().datetime(),
 });
 
+/** Supprime les erreurs de virgule flottante sans perdre les centimes. */
+function roundToCents(amount: number): number {
+  return Math.round(amount * 100) / 100;
+}
+
 export type CloseEditionInput = z.infer<typeof closeEditionInput>;
 
 export async function closeEdition(
@@ -47,7 +52,7 @@ export async function closeEdition(
   const [realIncome] = await loadTotalIncome([closedEdition.id]);
   const [realExpense] = await getTotalExpense([closedEdition.id]);
 
-  const closingBalance = Math.round(
+  const closingBalance = roundToCents(
     closedEdition.openingBalance +
       Number(realIncome ?? 0) +
       incomeAdjustment -

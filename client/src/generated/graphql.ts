@@ -66,7 +66,7 @@ export type EditionsItem = {
   endDate: Scalars["String"]["output"];
   id: Scalars["Int"]["output"];
   name: Scalars["String"]["output"];
-  openingBalance: Scalars["Int"]["output"];
+  openingBalance: Scalars["Float"]["output"];
   startDate: Scalars["String"]["output"];
   totalExpense: Scalars["Float"]["output"];
   totalIncome: Scalars["Float"]["output"];
