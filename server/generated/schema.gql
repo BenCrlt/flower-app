@@ -32,7 +32,7 @@ type EditionsItem {
   endDate: String!
   id: Int!
   name: String!
-  openingBalance: Int!
+  openingBalance: Float!
   startDate: String!
   totalExpense: Float!
   totalIncome: Float!
