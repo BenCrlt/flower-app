@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatTimestampToLocaleString } from "@/utils/DateUtils";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { CancelOrderButton } from "./cancel-buttons";
 import { SalesTableRow } from "./columns";
 
 interface Props {
@@ -43,7 +44,15 @@ export function SalesMobileCard({ row, meta }: Props) {
     <div className="rounded-lg border bg-card p-3 shadow-sm">
       <div className="flex items-center gap-2">
         <Badge className="shrink-0">{row.originName}</Badge>
+        {row.isCancelled ? (
+          <Badge variant="destructive" className="shrink-0">
+            Annulée
+          </Badge>
+        ) : null}
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          {row.canCancel && !row.isCancelled ? (
+            <CancelOrderButton orderId={row.id} />
+          ) : null}
           <RowPrice
             amount={row.totalAmount}
             className="text-base font-semibold"

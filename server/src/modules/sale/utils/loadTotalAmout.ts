@@ -1,7 +1,7 @@
-import { eq, inArray, sql } from "drizzle-orm";
-import { budgetLinesTable } from "../../../db/schema/budget-lines.js";
+import { and, inArray, sql } from "drizzle-orm";
 import { salesTable } from "../../../db/schema/sales.js";
 import { db } from "../../../index.js";
+import { isSaleNotCancelled } from "./isSaleNotCancelled.js";
 import { saleLineAmountSql } from "./saleLineAmountSql.js";
 
 export async function loadTotalAmount(orderIds: number[]): Promise<number[]> {
@@ -11,11 +11,7 @@ export async function loadTotalAmount(orderIds: number[]): Promise<number[]> {
       totalAmount: sql<number>`sum(${saleLineAmountSql})`,
     })
     .from(salesTable)
-    .innerJoin(
-      budgetLinesTable,
-      eq(salesTable.budgetLineId, budgetLinesTable.id),
-    )
-    .where(inArray(salesTable.orderId, orderIds))
+    .where(and(inArray(salesTable.orderId, orderIds), isSaleNotCancelled))
     .groupBy(salesTable.orderId)
     .execute()
     .then((results) =>

@@ -4,7 +4,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TypographyH2 } from "@/components/ui/typography";
 import { useEdition } from "@/features/edition/EditionContext";
 import { LineTypeEnum } from "@/generated/graphql";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useDeleteBudgetLineMutation } from "../hooks/useDeleteBudgetLineMutation";
 import { useGetBudgetCategoriesQuery } from "../hooks/useGetBudgetCategoriesQuery";
@@ -19,10 +19,10 @@ import { Coins, Percent, PiggyBank } from "lucide-react";
 
 export function BudgetTable() {
   const { edition } = useEdition();
+  const unplannedTitleId = useId();
   const [lineType, setLineType] = useState<LineTypeEnum>(LineTypeEnum.Income);
   const [selectedRow, setSelectedRow] = useState<BudgetTableRow | null>(null);
   const [showGapInPercent, setShowGapInPercent] = useState<boolean>(true);
-  const [onlyUnplanned, setOnlyUnplanned] = useState(false);
 
   const { data } = useGetBudgetLinesQuery({
     variables: {
@@ -64,9 +64,9 @@ export function BudgetTable() {
     [data],
   );
   const unplannedRows = useMemo(() => rows.filter(isUnplannedLine), [rows]);
-  const tableRows = useMemo(
-    () => (onlyUnplanned ? unplannedRows : rows),
-    [onlyUnplanned, rows, unplannedRows],
+  const plannedRows = useMemo(
+    () => rows.filter((row) => !isUnplannedLine(row)),
+    [rows],
   );
 
   const handleDeleteLine = (id: number) => deleteBudgetLine({ id });
@@ -78,13 +78,22 @@ export function BudgetTable() {
     onToggleGapInPercent: () => setShowGapInPercent((prev) => !prev),
   });
 
+  const renderMobileCard = (row: BudgetTableRow) => (
+    <BudgetMobileCard
+      row={row}
+      showGapInPercent={showGapInPercent}
+      onDelete={handleDeleteLine}
+      onEdit={setSelectedRow}
+    />
+  );
+
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <TypographyH2>Budget prévisionnel</TypographyH2>
+          <TypographyH2>Budget</TypographyH2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Vue d'ensemble et suivi détaillé des montants prévus et réels.
+            Vue d'ensemble et suivi détaillé des montants estimés et réels.
           </p>
         </div>
         <Button
@@ -99,10 +108,7 @@ export function BudgetTable() {
       </div>
       <Tabs
         value={lineType}
-        onValueChange={(value) => {
-          setLineType(value as LineTypeEnum);
-          setOnlyUnplanned(false);
-        }}
+        onValueChange={(value) => setLineType(value as LineTypeEnum)}
       >
         <TabsList className="h-11">
           <TabsTrigger value={LineTypeEnum.Income}>
@@ -122,27 +128,34 @@ export function BudgetTable() {
       />
       <DataTable
         columns={columns}
-        data={tableRows}
+        data={plannedRows}
         onRowClick={(row) => setSelectedRow(row)}
-        mobileCardRenderer={(row) => (
-          <BudgetMobileCard
-            row={row}
-            showGapInPercent={showGapInPercent}
-            onDelete={handleDeleteLine}
-            onEdit={setSelectedRow}
-          />
-        )}
+        mobileCardRenderer={renderMobileCard}
         actions={(table) => (
-          <BudgetTableFiltersAndActions
-            table={table}
-            lineType={lineType}
-            onlyUnplanned={onlyUnplanned}
-            unplannedCount={unplannedRows.length}
-            onToggleOnlyUnplanned={() => setOnlyUnplanned((prev) => !prev)}
-            onClearOnlyUnplanned={() => setOnlyUnplanned(false)}
-          />
+          <BudgetTableFiltersAndActions table={table} lineType={lineType} />
         )}
       />
+      {unplannedRows.length ? (
+        <section
+          aria-labelledby={unplannedTitleId}
+          className="flex flex-col gap-3"
+        >
+          <div>
+            <h3 id={unplannedTitleId} className="text-lg font-semibold">
+              Lignes imprévues
+            </h3>
+            <p className="text-sm text-muted-foreground">
+              Lignes sans estimé mais avec un réel.
+            </p>
+          </div>
+          <DataTable
+            columns={columns}
+            data={unplannedRows}
+            onRowClick={(row) => setSelectedRow(row)}
+            mobileCardRenderer={renderMobileCard}
+          />
+        </section>
+      ) : null}
       {selectedRow && (
         <EditBudgetLineSheet
           open={!!selectedRow}

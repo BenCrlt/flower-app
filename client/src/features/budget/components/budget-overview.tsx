@@ -16,45 +16,25 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { LineTypeEnum } from "@/generated/graphql";
 import { ReceiptText } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   formatGap,
   formatSignedEuros,
+  getDisplayedGap,
   getEstimatedAmount,
+  getGapColor,
+  toLineType,
   isUnplannedLine,
 } from "../utils";
 import { BudgetTableRow } from "./columns";
 import { formatPriceToEuros } from "@/utils/PriceUtils";
 
-function getGapColor(lineType: LineTypeEnum, gap: number | null) {
-  if (gap === null || gap === 0) {
-    return "text-muted-foreground";
+function formatOverviewGap(gap: number | null, showGapInPercent: boolean) {
+  if (gap === null) {
+    return "-";
   }
 
-  if (lineType === LineTypeEnum.Income) {
-    return gap > 0 ? "text-green-600" : "text-red-600";
-  }
-
-  return gap > 0 ? "text-red-600" : "text-green-600";
-}
-
-function formatOverviewGap(
-  gapInEuros: number,
-  estimatedTotal: number,
-  showGapInPercent: boolean,
-) {
-  if (!showGapInPercent) {
-    return formatSignedEuros(gapInEuros);
-  }
-
-  const gapInPercent =
-    estimatedTotal === 0
-      ? gapInEuros > 0
-        ? 100
-        : 0
-      : (gapInEuros / estimatedTotal) * 100;
-
-  return formatGap(gapInPercent, true, 0);
+  return showGapInPercent ? formatGap(gap, true, 0) : formatSignedEuros(gap);
 }
 
 export function BudgetOverview({
@@ -67,12 +47,13 @@ export function BudgetOverview({
   showGapInPercent: boolean;
 }) {
   const [detailOpen, setDetailOpen] = useState(false);
+  const titleId = useId();
   const estimatedTotal = rows.reduce(
     (total, row) => total + getEstimatedAmount(row),
     0,
   );
   const realTotal = rows.reduce((total, row) => total + (row.realCost ?? 0), 0);
-  const gapInEuros = realTotal - estimatedTotal;
+  const gap = getDisplayedGap(realTotal, estimatedTotal, showGapInPercent);
   const unplannedLines = rows.filter(isUnplannedLine);
   const unplannedTotal = unplannedLines.reduce(
     (total, row) => total + (row.realCost ?? 0),
@@ -80,14 +61,20 @@ export function BudgetOverview({
   );
   const overviewLabel =
     lineType === LineTypeEnum.Income ? "recettes" : "dépenses";
-  const gapColor = getGapColor(lineType, gapInEuros);
+  const gapColor = getGapColor(toLineType(lineType), gap);
 
   return (
     <>
-      <Card className="gap-5 rounded-lg pt-0">
+      <Card
+        role="region"
+        aria-labelledby={titleId}
+        className="gap-5 rounded-lg pt-0"
+      >
         <CardHeader className="border-b pt-5">
           <div>
-            <CardTitle>Vue d'ensemble des {overviewLabel}</CardTitle>
+            <CardTitle id={titleId}>
+              Vue d'ensemble des {overviewLabel}
+            </CardTitle>
             <CardDescription>
               {rows.length} ligne{rows.length > 1 ? "s" : ""} suivie
               {rows.length > 1 ? "s" : ""} pour cette édition
@@ -97,7 +84,7 @@ export function BudgetOverview({
         <CardContent className="flex flex-col gap-4">
           <dl className="grid overflow-hidden rounded-md border bg-muted/20 sm:grid-cols-3">
             <div className="border-b px-4 py-3 sm:border-r sm:border-b-0">
-              <dt className="text-sm text-muted-foreground">Prévu</dt>
+              <dt className="text-sm text-muted-foreground">Estimé</dt>
               <dd className="mt-1 text-xl font-semibold tabular-nums">
                 {formatPriceToEuros(estimatedTotal)}
               </dd>
@@ -113,11 +100,7 @@ export function BudgetOverview({
               <dd
                 className={`mt-1 text-xl font-semibold tabular-nums ${gapColor}`}
               >
-                {formatOverviewGap(
-                  gapInEuros,
-                  estimatedTotal,
-                  showGapInPercent,
-                )}
+                {formatOverviewGap(gap, showGapInPercent)}
               </dd>
             </div>
           </dl>
@@ -135,13 +118,13 @@ export function BudgetOverview({
               <span>
                 <span className="block text-sm font-medium">
                   {unplannedLines.length
-                    ? `${unplannedLines.length} ligne${unplannedLines.length > 1 ? "s" : ""} non prévue${unplannedLines.length > 1 ? "s" : ""}`
-                    : "Aucune ligne non prévue"}
+                    ? `${unplannedLines.length} ligne${unplannedLines.length > 1 ? "s" : ""} imprévue${unplannedLines.length > 1 ? "s" : ""}`
+                    : "Aucune ligne imprévue"}
                 </span>
                 <span className="mt-1 block text-sm text-muted-foreground">
                   {unplannedLines.length
                     ? "Cliquez pour consulter le détail"
-                    : "Toutes les lignes réelles ont une prévision associée"}
+                    : "Toutes les lignes réelles ont un estimé"}
                 </span>
               </span>
             </span>
@@ -157,9 +140,9 @@ export function BudgetOverview({
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Lignes non prévues</DialogTitle>
+            <DialogTitle>Lignes imprévues</DialogTitle>
             <DialogDescription>
-              Dépenses ou recettes réelles sans montant prévisionnel.
+              Dépenses ou recettes réelles sans estimé.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3">
@@ -191,7 +174,7 @@ export function BudgetOverview({
                     </div>
                     <Progress value={share} className="mt-3 h-2" />
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {Math.round(share)}% du total non prévu
+                      {Math.round(share)}% du total imprévu
                     </p>
                   </div>
                 );

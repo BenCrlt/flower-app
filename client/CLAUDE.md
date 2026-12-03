@@ -58,6 +58,7 @@ pnpm lint:fix         # Correction automatique ESLint
 pnpm format           # Prettier write
 pnpm format:check     # Vérification Prettier
 pnpm preview          # Prévisualiser le build de production
+pnpm test             # Tests Vitest + Testing Library (pnpm test:watch en watch)
 pnpm codegen          # Générer les types GraphQL (graphql-codegen)
 ```
 
@@ -80,6 +81,15 @@ Variable d'environnement (`.env.local`) : `VITE_API_URL="http://localhost:3000"`
 
 ### Authentification
 Garde dans `routes/__root.tsx` — redirige vers `/auth/sign-in` si non connecté.
+
+### Tests (`tests/`)
+- Vitest (happy-dom) + Testing Library, config dans `vitest.config.ts`, typage via `tsconfig.test.json`
+- Rangés par métier avec les noms des features (`tests/budget/`, `tests/cash-register/`…)
+- `tests/utils/render.tsx` : `renderScreen(<Ecran />)` fournit le vrai QueryClient, un routeur mémoire, l'`EditionProvider` et le `Toaster`
+- `tests/utils/msw.ts` : `mockGraphQLQuery(Document, data | (variables) => data)` définit la réponse GraphQL du test (toute requête non mockée fait échouer le test) ; `mockGraphQLMutation(Document, (variables) => data)` pour capturer les variables envoyées, `mockGraphQLMutationError(Document, message)` pour un refus de l'API
+- Les animations Framer Motion sont désactivées dans `tests/setup.ts` ; un dialogue modal ouvert masque le reste de la page aux requêtes par rôle
+- `tests/utils/factories.ts` : `anEdition()`, `aBudgetLine()`, `anOrderOrigin()`, `aCashRegisterProduct()`…
+- Assertions sur ce que voit l'utilisateur (rôles, textes, montants), jamais sur l'état interne
 
 ## Règles de lint (React Compiler + Fast Refresh)
 

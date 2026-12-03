@@ -32,7 +32,7 @@ type EditionsItem {
   endDate: String!
   id: Int!
   name: String!
-  openingBalance: Int!
+  openingBalance: Float!
   startDate: String!
   totalExpense: Float!
   totalIncome: Float!
@@ -116,6 +116,8 @@ type Mutation {
   addInvoice(authorId: String!, editionId: Float!, name: String!, note: String, payments: [AddInvoicePaymentsInput!]!, status: InvoiceStatus!, totalAmount: Float!, vendorId: Float!, withoutTVA: Boolean): InvoicesItem
   addOrUpdateOrderOrigin(budgetLineIds: [Float!], id: Float, name: String!): OrderOriginsItem
   addOrUpdateVendor(address: String, description: String, email: String, id: Float, name: String!, phone: String): VendorsItem
+  cancelOrder(orderId: Float!): OrdersItem!
+  cancelSale(saleId: Float!): SalesItem!
   closeEdition(editionId: Float!, incomeAdjustment: Float, nextEditionEndDate: String!, nextEditionName: String!, nextEditionStartDate: String!): EditionsItem
   deleteBudgetCategory(id: Float!): BudgetCategoriesItem
   deleteBudgetLine(id: Float!): BudgetLinesItem
@@ -187,12 +189,15 @@ type Query {
 type SalesItem {
   budgetLine: BudgetLinesItem
   budgetLineId: Int!
+  cancelledAt: String
+  cancelledBy: UserItem
+  cancelledById: String
   executedAt: String!
   helloAssoSaleItemId: Int
   id: Int!
   orderId: Int!
   quantity: Float!
-  unitPrice: String
+  unitPrice: String!
 }
 
 type SumUpConfig {

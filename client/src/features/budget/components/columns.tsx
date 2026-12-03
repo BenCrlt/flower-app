@@ -3,8 +3,7 @@ import { RowPrice } from "@/components/Table/RowPrice";
 import { SortableHeader } from "@/components/Table/SortableHeader";
 import { BudgetCategoriesItem, LineType } from "@/generated/graphql";
 import { ColumnDef } from "@tanstack/react-table";
-import { MessageCircleCheck, MessageCircleQuestion } from "lucide-react";
-import { getGapBetweenRealAndPrevisionnal } from "../utils";
+import { getEstimatedAmount, getGap } from "../utils";
 import { BudgetGapCell } from "./budget-gap-cell";
 import { BudgetLineActionsCell } from "./budget-line-actions-cell";
 import { GapCellHeader } from "./gap-cell-header";
@@ -77,37 +76,20 @@ export function getColumns({
       header: ({ column }) => (
         <SortableHeader
           column={column}
-          title={
-            <span className="flex items-center gap-1">
-              Coût <MessageCircleQuestion className="h-4 w-4" />
-            </span>
-          }
+          title="Estimé"
           className="justify-end"
         />
       ),
-      accessorFn: (row) => row.estimatedUnitPrice * row.estimatedQuantity,
-      cell: ({ row }) => (
-        <RowPrice
-          amount={
-            row.original.estimatedUnitPrice * row.original.estimatedQuantity
-          }
-        />
-      ),
+      accessorFn: getEstimatedAmount,
+      cell: ({ row }) => <RowPrice amount={getEstimatedAmount(row.original)} />,
     },
     {
       id: "actualCost",
       meta: { className: "w-px whitespace-nowrap" },
       header: ({ column }) => (
-        <SortableHeader
-          column={column}
-          title={
-            <span className="flex items-center gap-1">
-              Coût <MessageCircleCheck className="h-4 w-4" />
-            </span>
-          }
-          className="justify-end"
-        />
+        <SortableHeader column={column} title="Réel" className="justify-end" />
       ),
+      accessorFn: (row) => row.realCost,
       cell: ({ row }) => <RowPrice amount={row.original.realCost} />,
     },
     {
@@ -120,24 +102,15 @@ export function getColumns({
           showGapInPercent={showGapInPercent}
         />
       ),
-      accessorFn: (row) => {
-        const estimated = row.estimatedUnitPrice * row.estimatedQuantity;
-        const actual = row.realCost;
-        return getGapBetweenRealAndPrevisionnal(actual, estimated);
-      },
-      cell: ({ row }) => {
-        const estimated =
-          row.original.estimatedUnitPrice * row.original.estimatedQuantity;
-        const actual = row.original.realCost;
-        return (
-          <BudgetGapCell
-            lineType={row.original.lineType}
-            previsionnalAmount={estimated}
-            realAmount={actual}
-            inPercent={showGapInPercent}
-          />
-        );
-      },
+      accessorFn: (row) => getGap(row.realCost, getEstimatedAmount(row)),
+      cell: ({ row }) => (
+        <BudgetGapCell
+          lineType={row.original.lineType}
+          estimatedAmount={getEstimatedAmount(row.original)}
+          realAmount={row.original.realCost}
+          inPercent={showGapInPercent}
+        />
+      ),
     },
     {
       id: "actions",

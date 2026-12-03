@@ -3,7 +3,10 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { FastifyPluginAsync } from "fastify";
 import { db } from "../../db/index.js";
 import { googleDriveConfigTable } from "../../db/schema/google-drive-config.js";
-import { GoogleDriveClient, GOOGLE_DRIVE_SCOPES } from "../../modules/google-drive/api/client.js";
+import {
+  GoogleDriveClient,
+  GOOGLE_DRIVE_SCOPES,
+} from "../../modules/google-drive/api/client.js";
 import { encryptToken } from "../../modules/google-drive/utils/encryptToken.js";
 import {
   createOAuthState,

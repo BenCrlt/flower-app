@@ -1,12 +1,12 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../../db/index.js";
-import { budgetLinesTable } from "../../../db/schema/budget-lines.js";
 import {
   invoicesTable,
   LineType,
   paymentsTable,
 } from "../../../db/schema/index.js";
 import { salesTable } from "../../../db/schema/sales.js";
+import { isSaleNotCancelled } from "../../sale/utils/isSaleNotCancelled.js";
 import { saleLineAmountSql } from "../../sale/utils/saleLineAmountSql.js";
 
 type BudgetLineRef = {
@@ -79,11 +79,7 @@ async function loadIncomeRealRevenue(
       revenue: sql<number>`sum(${saleLineAmountSql})`,
     })
     .from(salesTable)
-    .innerJoin(
-      budgetLinesTable,
-      eq(salesTable.budgetLineId, budgetLinesTable.id),
-    )
-    .where(inArray(salesTable.budgetLineId, lineIds))
+    .where(and(inArray(salesTable.budgetLineId, lineIds), isSaleNotCancelled))
     .groupBy(salesTable.budgetLineId)
     .then((rows) =>
       rows.reduce(

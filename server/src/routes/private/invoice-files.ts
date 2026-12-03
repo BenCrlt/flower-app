@@ -19,7 +19,9 @@ export const invoiceFilesRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   fastify.post("/invoices/:invoiceId", async (request, reply) => {
-    const invoiceId = Number((request.params as { invoiceId: string }).invoiceId);
+    const invoiceId = Number(
+      (request.params as { invoiceId: string }).invoiceId,
+    );
     if (!Number.isFinite(invoiceId) || invoiceId <= 0) {
       return reply.status(400).send({ error: "invoiceId invalide" });
     }
@@ -36,7 +38,9 @@ export const invoiceFilesRoutes: FastifyPluginAsync = async (fastify) => {
 
     const buffer = await data.toBuffer();
     if (buffer.length > INVOICE_FILE_MAX_BYTES) {
-      return reply.status(400).send({ error: "Fichier trop volumineux (max 10 Mo)" });
+      return reply
+        .status(400)
+        .send({ error: "Fichier trop volumineux (max 10 Mo)" });
     }
 
     try {

@@ -3,7 +3,7 @@ import { SortableHeader } from "@/components/Table/SortableHeader";
 import { Badge } from "@/components/ui/badge";
 import { formatTimestampToLocaleString } from "@/utils/DateUtils";
 import { ColumnDef } from "@tanstack/react-table";
-import { MoreHorizontal } from "lucide-react";
+import { CancelOrderButton } from "./cancel-buttons";
 import { ExtraInfosCell } from "./extra-infos-cell";
 
 export interface SalesTableRow {
@@ -16,14 +16,20 @@ export interface SalesTableRow {
   helloAssoOrderId: number | null;
   originName: string;
   authorUsername: string | null;
+  /** Annulation manuelle possible (administrateur, caisse, édition active). */
+  canCancel: boolean;
+  /** Toutes les ventes de la commande sont annulées. */
+  isCancelled: boolean;
   sales: {
     id: number;
     budgetLineId: number;
     quantity: number;
     budgetLineName: string;
-    estimatedUnitPrice: number;
+    unitPrice: number;
     categoryName: string | null;
     categoryColor: string | null;
+    cancelledAt: string | null;
+    cancelledByUsername: string | null;
   }[];
 }
 
@@ -80,12 +86,22 @@ export function getColumns(): ColumnDef<SalesTableRow>[] {
         />
       ),
       meta: { className: "w-px whitespace-nowrap" },
-      cell: ({ row }) => <RowPrice amount={row.original.totalAmount} />,
+      cell: ({ row }) => (
+        <div className="flex items-center justify-end gap-2">
+          {row.original.isCancelled ? (
+            <Badge variant="destructive">Annulée</Badge>
+          ) : null}
+          <RowPrice amount={row.original.totalAmount} />
+        </div>
+      ),
     },
     {
       id: "actions",
       meta: { className: "w-px whitespace-nowrap" },
-      cell: () => <MoreHorizontal />,
+      cell: ({ row }) =>
+        row.original.canCancel && !row.original.isCancelled ? (
+          <CancelOrderButton orderId={row.original.id} />
+        ) : null,
     },
   ];
 }

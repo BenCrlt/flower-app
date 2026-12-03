@@ -5,3 +5,6 @@ export const db = drizzle({
   connection: process.env.DATABASE_URL!,
   schema,
 });
+
+/** Transaction ouverte par `db.transaction(async (tx) => …)`. */
+export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];

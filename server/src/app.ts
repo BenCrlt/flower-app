@@ -3,9 +3,15 @@ import Fastify, { FastifyInstance } from "fastify";
 import { privateRoutesPlugin } from "./routes/private/index.js";
 import { publicRoutesPlugin } from "./routes/public/index.js";
 
-export function buildApp(): FastifyInstance {
+export type BuildAppOptions = {
+  logger?: boolean;
+};
+
+export function buildApp({
+  logger = true,
+}: BuildAppOptions = {}): FastifyInstance {
   const app = Fastify({
-    logger: true,
+    logger,
   });
 
   app.register(cors, {

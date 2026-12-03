@@ -5,8 +5,10 @@ import {
   numeric,
   pgTable,
   smallint,
+  text,
   timestamp,
 } from "drizzle-orm/pg-core";
+import { user } from "./auth.js";
 import { budgetLinesTable } from "./budget-lines.js";
 import { ordersTable } from "./orders.js";
 
@@ -27,6 +29,10 @@ export const salesTable = drizzleSilk(
     unitPrice: numeric("unitPrice", {
       precision: 10,
       scale: 2,
-    }),
+    }).notNull(),
+    /** Date d'annulation : une vente annulée ne compte plus dans le réel. */
+    cancelledAt: timestamp(),
+    /** Auteur de l'annulation, absent pour une annulation venue de HelloAsso. */
+    cancelledById: text().references(() => user.id),
   }),
 );

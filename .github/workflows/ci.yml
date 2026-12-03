@@ -57,8 +57,9 @@ jobs:
           workdir: client
       - run: pnpm lint
 
+  # `pnpm build` = `tsc -b` (app + tests) puis `vite build` : couvre le typage.
   client-build:
-    name: Client · build
+    name: Client · typage + build
     needs: changes
     if: needs.changes.outputs.client == 'true'
     runs-on: ubuntu-latest
@@ -72,6 +73,22 @@ jobs:
         with:
           workdir: client
       - run: pnpm build
+
+  client-test:
+    name: Client · tests
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          workdir: client
+      - run: pnpm test
 
   # ---------------------------------------------------------------- server
 
@@ -91,6 +108,24 @@ jobs:
           workdir: server
       - run: pnpm lint
 
+  # `pnpm typecheck` = `tsc --noEmit` sur src/ puis sur tests/.
+  server-typecheck:
+    name: Server · typage
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          workdir: server
+      - run: pnpm typecheck
+
+  # `pnpm build` = `tsc` : émet dist/ (ce que l'image Docker exécute).
   server-build:
     name: Server · build
     needs: changes
@@ -107,6 +142,71 @@ jobs:
           workdir: server
       - run: pnpm build
 
+  server-test:
+    name: Server · tests
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: admin
+          POSTGRES_PASSWORD: admin
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U admin"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: server
+    env:
+      # Base créée puis migrée par le globalSetup Vitest.
+      TEST_DATABASE_URL: postgresql://admin:admin@localhost:5432/flower-app-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          workdir: server
+      - run: pnpm test
+
+  # ---------------------------------------------------------------- generated
+
+  # Régénère le schéma GraphQL (serveur) puis les types du client et échoue
+  # si le résultat diffère de ce qui est commité.
+  generated:
+    name: Fichiers générés à jour
+    needs: changes
+    if: needs.changes.outputs.client == 'true' || needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          workdir: server
+      - name: Install client dependencies
+        working-directory: client
+        run: pnpm install --frozen-lockfile
+      - name: Génère le schéma GraphQL
+        working-directory: server
+        run: pnpm generate:schema
+      - name: Génère les types du client
+        working-directory: client
+        run: pnpm codegen
+      - name: Vérifie que les fichiers générés sont commités
+        run: |
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "::error::Fichiers générés obsolètes. Lancer \`pnpm generate:schema\` (server) puis \`pnpm codegen\` (client) et commiter le résultat."
+            git status --porcelain
+            git diff --stat
+            exit 1
+          fi
+
   # ---------------------------------------------------------------- gate
 
   # Job unique à déclarer comme "required check" dans la protection de
@@ -118,8 +218,12 @@ jobs:
       - changes
       - client-lint
       - client-build
+      - client-test
       - server-lint
+      - server-typecheck
       - server-build
+      - server-test
+      - generated
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2

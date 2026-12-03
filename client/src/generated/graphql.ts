@@ -66,7 +66,7 @@ export type EditionsItem = {
   endDate: Scalars["String"]["output"];
   id: Scalars["Int"]["output"];
   name: Scalars["String"]["output"];
-  openingBalance: Scalars["Int"]["output"];
+  openingBalance: Scalars["Float"]["output"];
   startDate: Scalars["String"]["output"];
   totalExpense: Scalars["Float"]["output"];
   totalIncome: Scalars["Float"]["output"];
@@ -156,6 +156,8 @@ export type Mutation = {
   addInvoice?: Maybe<InvoicesItem>;
   addOrUpdateOrderOrigin?: Maybe<OrderOriginsItem>;
   addOrUpdateVendor?: Maybe<VendorsItem>;
+  cancelOrder: OrdersItem;
+  cancelSale: SalesItem;
   closeEdition?: Maybe<EditionsItem>;
   deleteBudgetCategory?: Maybe<BudgetCategoriesItem>;
   deleteBudgetLine?: Maybe<BudgetLinesItem>;
@@ -226,6 +228,14 @@ export type MutationAddOrUpdateVendorArgs = {
   id?: InputMaybe<Scalars["Float"]["input"]>;
   name: Scalars["String"]["input"];
   phone?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type MutationCancelOrderArgs = {
+  orderId: Scalars["Float"]["input"];
+};
+
+export type MutationCancelSaleArgs = {
+  saleId: Scalars["Float"]["input"];
 };
 
 export type MutationCloseEditionArgs = {
@@ -435,12 +445,15 @@ export type SalesItem = {
   __typename?: "SalesItem";
   budgetLine?: Maybe<BudgetLinesItem>;
   budgetLineId: Scalars["Int"]["output"];
+  cancelledAt?: Maybe<Scalars["String"]["output"]>;
+  cancelledBy?: Maybe<UserItem>;
+  cancelledById?: Maybe<Scalars["String"]["output"]>;
   executedAt: Scalars["String"]["output"];
   helloAssoSaleItemId?: Maybe<Scalars["Int"]["output"]>;
   id: Scalars["Int"]["output"];
   orderId: Scalars["Int"]["output"];
   quantity: Scalars["Float"]["output"];
-  unitPrice?: Maybe<Scalars["String"]["output"]>;
+  unitPrice: Scalars["String"]["output"];
 };
 
 export type SumUpConfig = {
@@ -839,6 +852,28 @@ export type UpdateInvoiceMutation = {
   updateInvoice?: { __typename?: "InvoicesItem"; id: number } | null;
 };
 
+export type CancelOrderMutationVariables = Exact<{
+  orderId: Scalars["Float"]["input"];
+}>;
+
+export type CancelOrderMutation = {
+  __typename?: "Mutation";
+  cancelOrder: { __typename?: "OrdersItem"; id: number };
+};
+
+export type CancelSaleMutationVariables = Exact<{
+  saleId: Scalars["Float"]["input"];
+}>;
+
+export type CancelSaleMutation = {
+  __typename?: "Mutation";
+  cancelSale: {
+    __typename?: "SalesItem";
+    id: number;
+    cancelledAt?: string | null;
+  };
+};
+
 export type GetOrderOriginsQueryVariables = Exact<{
   onlyPhysical?: InputMaybe<Scalars["Boolean"]["input"]>;
 }>;
@@ -890,8 +925,14 @@ export type GetOrdersQuery = {
       id: number;
       budgetLineId: number;
       quantity: number;
-      unitPrice?: string | null;
+      unitPrice: string;
       executedAt: string;
+      cancelledAt?: string | null;
+      cancelledBy?: {
+        __typename?: "UserItem";
+        id: string;
+        username?: string | null;
+      } | null;
       budgetLine?: {
         __typename?: "BudgetLinesItem";
         id: number;
@@ -3000,6 +3041,103 @@ export const UpdateInvoiceDocument = {
   UpdateInvoiceMutation,
   UpdateInvoiceMutationVariables
 >;
+export const CancelOrderDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "cancelOrder" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "orderId" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "Float" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "cancelOrder" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "orderId" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "orderId" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<CancelOrderMutation, CancelOrderMutationVariables>;
+export const CancelSaleDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "cancelSale" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "saleId" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "Float" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "cancelSale" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "saleId" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "saleId" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                { kind: "Field", name: { kind: "Name", value: "cancelledAt" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<CancelSaleMutation, CancelSaleMutationVariables>;
 export const GetOrderOriginsDocument = {
   kind: "Document",
   definitions: [
@@ -3205,6 +3343,27 @@ export const GetOrdersDocument = {
                       {
                         kind: "Field",
                         name: { kind: "Name", value: "executedAt" },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "cancelledAt" },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "cancelledBy" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "id" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "username" },
+                            },
+                          ],
+                        },
                       },
                       {
                         kind: "Field",

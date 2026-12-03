@@ -15,7 +15,9 @@ export const updateGoogleDriveConfigInput = z.object({
 export async function updateGoogleDriveConfig({
   editionId,
   invoiceFolderId,
-}: z.infer<typeof updateGoogleDriveConfigInput>): Promise<GoogleDriveConfigView> {
+}: z.infer<
+  typeof updateGoogleDriveConfigInput
+>): Promise<GoogleDriveConfigView> {
   const existing = await db.query.googleDriveConfigTable.findFirst({
     where: eq(googleDriveConfigTable.editionId, editionId),
   });

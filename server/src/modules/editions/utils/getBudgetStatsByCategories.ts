@@ -9,6 +9,7 @@ import {
   paymentsTable,
   salesTable,
 } from "../../../db/schema/index.js";
+import { isSaleNotCancelled } from "../../sale/utils/isSaleNotCancelled.js";
 import { saleLineAmountSql } from "../../sale/utils/saleLineAmountSql.js";
 
 export const statsByCategoryOutput = z.array(
@@ -113,6 +114,7 @@ const getTotalIncomeStatsByCategoryId = async (
       and(
         eq(budgetLinesTable.editionId, editionId),
         eq(budgetLinesTable.lineType, "income"),
+        isSaleNotCancelled,
       ),
     )
     .groupBy(budgetLinesTable.budgetCategoryId);

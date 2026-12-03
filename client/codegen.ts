@@ -12,6 +12,11 @@ const config: CodegenConfig = {
       },
     },
   },
+  // Sortie formatée comme le reste du code : le contrôle CI des fichiers
+  // générés compare au fichier commité.
+  hooks: {
+    afterAllFileWrite: ["prettier --write"],
+  },
 };
 
 export default config;

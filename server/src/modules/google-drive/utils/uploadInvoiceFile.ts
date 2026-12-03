@@ -1,6 +1,9 @@
 import { count, eq } from "drizzle-orm";
 import { db } from "../../../db/index.js";
-import { invoiceFilesTable, InvoiceFile } from "../../../db/schema/invoice-files.js";
+import {
+  invoiceFilesTable,
+  InvoiceFile,
+} from "../../../db/schema/invoice-files.js";
 import { invoicesTable } from "../../../db/schema/invoices.js";
 import {
   INVOICE_FILES_MAX_COUNT,

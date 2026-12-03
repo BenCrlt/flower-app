@@ -13,7 +13,8 @@ import {
   orderMatchesChartFilters,
 } from "../utils/salesFilters";
 import { buildSalesDateRangeQuickFilters } from "../utils/salesDateRangeQuickFilters";
-import { getSaleEffectiveUnitPrice } from "../utils/salePrice";
+import { isOrderCancelled } from "../utils/saleCancellation";
+import { useCanCancelSales } from "./useCanCancelSales";
 import { useGetOrdersQuery } from "./getOrdersQuery";
 import { useGetOrderOriginsQuery } from "./useGetOrderOrigins";
 
@@ -38,6 +39,7 @@ interface UseSalesPanelResult {
 
 function mapOrderToTableRow(
   order: GetOrdersQuery["orders"][number],
+  canCancelSales: boolean,
 ): SalesTableRow {
   return {
     id: order.id,
@@ -48,14 +50,19 @@ function mapOrderToTableRow(
     payerEmail: order.payerEmail ?? null,
     helloAssoOrderId: order.helloAssoOrderId ?? null,
     authorUsername: order.author?.username ?? null,
+    // Une vente HelloAsso ne s'annule que depuis HelloAsso.
+    canCancel: canCancelSales && order.helloAssoOrderId == null,
+    isCancelled: isOrderCancelled(order),
     sales: order.sales.map((sale) => ({
       id: sale.id,
       budgetLineId: sale.budgetLineId,
       quantity: sale.quantity,
       budgetLineName: sale.budgetLine?.name ?? "Article inconnu",
-      estimatedUnitPrice: getSaleEffectiveUnitPrice(sale),
+      unitPrice: Number(sale.unitPrice),
       categoryName: sale.budgetLine?.category?.name ?? null,
       categoryColor: sale.budgetLine?.category?.color ?? null,
+      cancelledAt: sale.cancelledAt ?? null,
+      cancelledByUsername: sale.cancelledBy?.username ?? null,
     })),
     originName: order.origin?.name ?? "Inconnu",
   };
@@ -63,6 +70,7 @@ function mapOrderToTableRow(
 
 export function useSalesPanel(): UseSalesPanelResult {
   const { edition } = useEdition();
+  const canCancelSales = useCanCancelSales();
   const [originIdsFilter, setOriginIdsFilter] = useState<number[]>([]);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([]);
   const [rawSelectedBudgetLineIds, setSelectedBudgetLineIds] = useState<
@@ -189,8 +197,10 @@ export function useSalesPanel(): UseSalesPanelResult {
       ),
     );
 
-    return ordersForTable.map(mapOrderToTableRow);
-  }, [orders, selectedCategoryIds, selectedBudgetLineIds]);
+    return ordersForTable.map((order) =>
+      mapOrderToTableRow(order, canCancelSales),
+    );
+  }, [orders, selectedCategoryIds, selectedBudgetLineIds, canCancelSales]);
 
   const columns = getColumns();
 

@@ -22,6 +22,11 @@ export const closeEditionInput = z.object({
   nextEditionEndDate: z.string().datetime(),
 });
 
+/** Supprime les erreurs de virgule flottante sans perdre les centimes. */
+function roundToCents(amount: number): number {
+  return Math.round(amount * 100) / 100;
+}
+
 export type CloseEditionInput = z.infer<typeof closeEditionInput>;
 
 export async function closeEdition(
@@ -29,37 +34,42 @@ export async function closeEdition(
   context: AppGraphQLContext,
 ): Promise<Edition | null> {
   const authorId = context.authSession.user.id;
-
-  const closedEdition = await db.query.editionsTable.findFirst({
-    where: eq(editionsTable.id, input.editionId),
-  });
-
-  if (!closedEdition) {
-    throw new Error("Édition introuvable");
-  }
-
-  if (!closedEdition.active) {
-    throw new Error("Cette édition n'est pas active");
-  }
-
   const incomeAdjustment = input.incomeAdjustment;
 
-  const [realIncome] = await loadTotalIncome([closedEdition.id]);
-  const [realExpense] = await getTotalExpense([closedEdition.id]);
-
-  const closingBalance = Math.round(
-    closedEdition.openingBalance +
-      Number(realIncome ?? 0) +
-      incomeAdjustment -
-      Number(realExpense ?? 0),
-  );
-
-  const unknownCategory =
-    incomeAdjustment !== 0 ? await getUnknownCategory() : null;
-  const unknownOrigin =
-    incomeAdjustment !== 0 ? await getUnknownOrigin() : null;
-
   return db.transaction(async (tx) => {
+    // Verrou exclusif (FOR UPDATE) : la clôture attend la fin des
+    // encaissements et annulations en cours (qui verrouillent l'édition
+    // FOR SHARE) puis les bloque jusqu'à la fin de la transaction. Le solde
+    // de clôture est donc calculé sur des recettes et dépenses définitives.
+    const [closedEdition] = await tx
+      .select()
+      .from(editionsTable)
+      .where(eq(editionsTable.id, input.editionId))
+      .for("update");
+
+    if (!closedEdition) {
+      throw new Error("Édition introuvable");
+    }
+
+    if (!closedEdition.active) {
+      throw new Error("Cette édition n'est pas active");
+    }
+
+    const [realIncome] = await loadTotalIncome([closedEdition.id], tx);
+    const [realExpense] = await getTotalExpense([closedEdition.id], tx);
+
+    const closingBalance = roundToCents(
+      closedEdition.openingBalance +
+        Number(realIncome ?? 0) +
+        incomeAdjustment -
+        Number(realExpense ?? 0),
+    );
+
+    const unknownCategory =
+      incomeAdjustment !== 0 ? await getUnknownCategory(tx) : null;
+    const unknownOrigin =
+      incomeAdjustment !== 0 ? await getUnknownOrigin(tx) : null;
+
     if (incomeAdjustment !== 0 && unknownCategory && unknownOrigin) {
       const [adjustmentBudgetLine] = await tx
         .insert(budgetLinesTable)
