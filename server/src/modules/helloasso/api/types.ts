@@ -31,6 +31,15 @@ const helloAssoItemSchema = z
     amount: z.number().optional(),
     state: z.string(),
     initialAmount: z.number().optional(),
+    /** Paiements qui couvrent l'article (`SharePayment`). */
+    payments: z.array(z.object({ id: z.number() }).passthrough()).optional(),
+  })
+  .passthrough();
+
+const helloAssoPaymentSchema = z
+  .object({
+    id: z.number(),
+    state: z.string(),
   })
   .passthrough();
 
@@ -42,6 +51,7 @@ export const helloAssoOrderSchema = z
     formType: z.string(),
     payer: helloAssoPayerSchema,
     items: z.array(helloAssoItemSchema).optional(),
+    payments: z.array(helloAssoPaymentSchema).optional(),
     amount: z
       .object({
         total: z.number(),

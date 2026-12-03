@@ -361,6 +361,129 @@ export const partiallyRefundedOrder = order({
   ],
 });
 
+const REFUND_DATE = "2026-05-29T10:00:00.000+02:00";
+
+/**
+ * La même commande, telle que HelloAsso la renvoie après un remboursement
+ * total (#78) : paiement `Refunded`, une opération de remboursement
+ * `Processed` du montant du paiement, articles inchangés (`Processed`).
+ *
+ * VÉRIFIÉ (spécification) : les valeurs `Refunded` (PaymentState) et
+ * `Processed` (OperationState), la forme de `refundOperations[]`.
+ * SUPPOSÉ (NON VÉRIFIÉ) : les articles restent `Processed`, seul le paiement
+ * porte le remboursement.
+ */
+export function refundedVersionOf(
+  paid: HelloAssoOrderFixture,
+): HelloAssoOrderFixture {
+  return {
+    ...paid,
+    payments: paid.payments.map((payment) => ({
+      ...payment,
+      state: "Refunded",
+      refundOperations: [
+        {
+          id: payment.id + 20000000,
+          amount: payment.amount,
+          amountTip: 0,
+          status: "Processed",
+          meta: { createdAt: REFUND_DATE, updatedAt: REFUND_DATE },
+        },
+      ],
+    })),
+    meta: { ...paid.meta, updatedAt: REFUND_DATE },
+  };
+}
+
+/**
+ * La même commande après le remboursement partiel des articles `itemIds`
+ * (#78) : le paiement reste `Authorized`, une opération de remboursement
+ * `Processed` porte le montant des articles remboursés, et ces articles
+ * passent `Canceled`.
+ *
+ * VÉRIFIÉ (spécification) : `Authorized`, `Processed` et `Canceled` existent ;
+ * une opération de remboursement ne référence AUCUN article.
+ * SUPPOSÉ (NON VÉRIFIÉ, point le plus risqué) : HelloAsso passe l'article
+ * remboursé en `Canceled`. C'est le seul signal, côté synchronisation, qui dit
+ * quel article a été remboursé.
+ */
+export function partiallyRefundedVersionOf(
+  paid: HelloAssoOrderFixture,
+  itemIds: number[],
+): HelloAssoOrderFixture {
+  const refundAmount = paid.items
+    .filter(({ id }) => itemIds.includes(id))
+    .reduce((sum, { amount }) => sum + amount, 0);
+  return {
+    ...paid,
+    items: paid.items.map((orderItem) =>
+      itemIds.includes(orderItem.id)
+        ? { ...orderItem, state: "Canceled" }
+        : orderItem,
+    ),
+    payments: paid.payments.map((payment) => ({
+      ...payment,
+      refundOperations: [
+        {
+          id: payment.id + 20000000,
+          amount: refundAmount,
+          amountTip: 0,
+          status: "Processed",
+          meta: { createdAt: REFUND_DATE, updatedAt: REFUND_DATE },
+        },
+      ],
+    })),
+    meta: { ...paid.meta, updatedAt: REFUND_DATE },
+  };
+}
+
+/**
+ * La même commande après son annulation sur HelloAsso (#78) : articles et
+ * paiement `Canceled`.
+ *
+ * VÉRIFIÉ (spécification) : `Canceled` existe dans ItemState et PaymentState
+ * (orthographe US, un seul « l »).
+ * SUPPOSÉ (NON VÉRIFIÉ) : une annulation passe à la fois les articles et le
+ * paiement en `Canceled`.
+ */
+export function canceledVersionOf(
+  paid: HelloAssoOrderFixture,
+): HelloAssoOrderFixture {
+  return {
+    ...paid,
+    items: paid.items.map((orderItem) => ({
+      ...orderItem,
+      state: "Canceled",
+    })),
+    payments: paid.payments.map((payment) => ({
+      ...payment,
+      state: "Canceled",
+    })),
+    meta: { ...paid.meta, updatedAt: REFUND_DATE },
+  };
+}
+
+/**
+ * Commande déjà annulée sur HelloAsso à son premier import (#78) : un pass
+ * week-end, article et paiement `Canceled` (voir `canceledVersionOf`).
+ */
+export const canceledOrder = canceledVersionOf(
+  order({
+    id: 120000009,
+    date: "2026-05-07T19:30:00.000+02:00",
+    paymentId: 130000009,
+    items: [
+      item({
+        id: 140000013,
+        tierId: TIER_PASS_WEEKEND,
+        name: "Pass week-end",
+        amount: 4000,
+        paymentId: 130000009,
+      }),
+    ],
+  }),
+);
+
 /**
  * `count` commandes payées distinctes (un pass samedi chacune), construites
  * sur le modèle de `paidOrder`, pour remplir plusieurs pages de résultats.
