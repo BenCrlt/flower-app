@@ -105,10 +105,26 @@ export async function synchroOrders({
       paymentMethod: "card",
     }));
 
-    await tx
-      .insert(ordersTable)
-      .values(ordersToCreate)
-      .onConflictDoNothing({ target: [ordersTable.helloAssoOrderId] });
+    // Rien n'est importé dans une édition clôturée. L'édition est verrouillée
+    // (FOR SHARE) pour qu'une clôture concurrente ne s'intercale pas entre le
+    // contrôle et l'écriture.
+    const [edition] = await tx
+      .select()
+      .from(editionsTable)
+      .where(eq(editionsTable.id, config.editionId))
+      .for("share");
+    if (!edition?.active) {
+      await warnOrdersIgnoredInClosedEdition(
+        tx,
+        edition?.name,
+        ordersToImport.map(({ order }) => order.id),
+      );
+    } else {
+      await tx
+        .insert(ordersTable)
+        .values(ordersToCreate)
+        .onConflictDoNothing({ target: [ordersTable.helloAssoOrderId] });
+    }
 
     const persistedOrders = await tx.query.ordersTable.findMany({
       where: inArray(
@@ -147,13 +163,14 @@ export async function synchroOrders({
       }));
     });
 
-    const createdSales = salesToCreate.length
-      ? await tx
-          .insert(salesTable)
-          .values(salesToCreate)
-          .onConflictDoNothing({ target: [salesTable.helloAssoSaleItemId] })
-          .returning()
-      : [];
+    const createdSales =
+      edition?.active && salesToCreate.length
+        ? await tx
+            .insert(salesTable)
+            .values(salesToCreate)
+            .onConflictDoNothing({ target: [salesTable.helloAssoSaleItemId] })
+            .returning()
+        : [];
 
     await cancelSalesOfCancelledItems(
       tx,
@@ -167,6 +184,29 @@ export async function synchroOrders({
 
     return createdSales;
   });
+}
+
+/** Signale dans les logs les nouvelles commandes non importées. */
+async function warnOrdersIgnoredInClosedEdition(
+  tx: Transaction,
+  editionName: string | undefined,
+  helloAssoOrderIds: number[],
+): Promise<void> {
+  const knownOrders = await tx
+    .select({ helloAssoOrderId: ordersTable.helloAssoOrderId })
+    .from(ordersTable)
+    .where(inArray(ordersTable.helloAssoOrderId, helloAssoOrderIds));
+  const knownOrderIds = new Set(
+    knownOrders.map((order) => order.helloAssoOrderId),
+  );
+
+  for (const helloAssoOrderId of helloAssoOrderIds) {
+    if (!knownOrderIds.has(helloAssoOrderId)) {
+      console.warn(
+        `[HelloAsso] SynchroOrders: commande ignorée sur l'édition clôturée « ${editionName} » (commande HelloAsso ${helloAssoOrderId})`,
+      );
+    }
+  }
 }
 
 /**

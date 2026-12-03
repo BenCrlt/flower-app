@@ -287,6 +287,30 @@ describe("Synchronisation HelloAsso : remboursements et annulations", () => {
     expect(warn.mock.calls.flat().join(" ")).toContain(String(paidOrder.id));
   });
 
+  it("n'importe aucune nouvelle commande dans une édition clôturée et le signale dans les logs", async () => {
+    const { synchronize, getSales, getRealCosts, closeEdition } =
+      await setUpFestival();
+    fakeHelloAsso({ orders: [paidOrder] });
+    await synchronize();
+    await closeEdition();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    fakeHelloAsso({ orders: [paidOrder, secondPaidOrder] });
+
+    expect(await synchronize()).toEqual([]);
+    expect((await getSales(secondPaidOrder.id)).size).toBe(0);
+    expect(await getRealCosts()).toEqual({
+      "Pass samedi": 25,
+      "Pass week-end": 40,
+    });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("édition clôturée"),
+    );
+    expect(warn.mock.calls.flat().join(" ")).toContain(
+      String(secondPaidOrder.id),
+    );
+  });
+
   it("ne crée aucune vente en relançant la synchronisation d'une commande remboursée", async () => {
     const { synchronize, getSales } = await setUpFestival();
     fakeHelloAsso({ orders: [paidOrder] });
