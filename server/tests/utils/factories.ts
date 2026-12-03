@@ -4,12 +4,20 @@ import {
   budgetCategoriesTable,
   budgetLinesTable,
   editionsTable,
+  invoicesTable,
   orderOriginBudgetLinesTable,
   orderOriginsTable,
+  ordersTable,
+  paymentsTable,
+  salesTable,
   user,
+  vendorsTable,
   type BudgetLine,
   type Edition,
+  type Invoice,
+  type Order,
   type OrderOrigin,
+  type Vendor,
 } from "../../src/db/schema/index.js";
 import { auth } from "../../src/utils/auth.js";
 
@@ -121,4 +129,80 @@ export async function createUser({
   });
   await db.update(user).set({ username }).where(eq(user.id, created.user.id));
   return { id: created.user.id, username, password, role };
+}
+
+export type CreateOrderInput = Partial<typeof ordersTable.$inferInsert> & {
+  editionId: number;
+  /** Ventes de la commande, avec leur prix de vente. */
+  sales: { budgetLineId: number; quantity: number; unitPrice: string }[];
+};
+
+/**
+ * Commande de caisse enregistrée directement en base, avec ses ventes.
+ * L'origine est créée si elle n'est pas fournie.
+ */
+export async function createOrder({
+  sales,
+  originId,
+  ...overrides
+}: CreateOrderInput): Promise<Order> {
+  const orderOriginId = originId ?? (await createOrigin()).id;
+  const [order] = await db
+    .insert(ordersTable)
+    .values({ originId: orderOriginId, paymentMethod: "cash", ...overrides })
+    .returning();
+  if (sales.length > 0) {
+    await db
+      .insert(salesTable)
+      .values(sales.map((sale) => ({ ...sale, orderId: order!.id })));
+  }
+  return order!;
+}
+
+export async function createVendor(
+  overrides: Partial<typeof vendorsTable.$inferInsert> = {},
+): Promise<Vendor> {
+  const [vendor] = await db
+    .insert(vendorsTable)
+    .values({ name: `Fournisseur ${nextId()}`, ...overrides })
+    .returning();
+  return vendor!;
+}
+
+export type CreateInvoiceInput = Partial<typeof invoicesTable.$inferInsert> & {
+  editionId: number;
+  authorId: string;
+  /** Paiements de la facture, chacun sur une ligne budgétaire de dépense. */
+  payments?: { budgetLineId: number; quantity: number; unitPrice: string }[];
+};
+
+/**
+ * Facture fournisseur (payée par défaut) avec ses paiements. Le fournisseur
+ * est créé s'il n'est pas fourni.
+ */
+export async function createInvoice({
+  payments = [],
+  vendorId,
+  ...overrides
+}: CreateInvoiceInput): Promise<Invoice> {
+  const invoiceVendorId = vendorId ?? (await createVendor()).id;
+  const [invoice] = await db
+    .insert(invoicesTable)
+    .values({
+      name: `Facture ${nextId()}`,
+      vendorId: invoiceVendorId,
+      status: "PAID",
+      ...overrides,
+    })
+    .returning();
+  if (payments.length > 0) {
+    await db.insert(paymentsTable).values(
+      payments.map((payment) => ({
+        ...payment,
+        invoiceId: invoice!.id,
+        editionId: invoice!.editionId,
+      })),
+    );
+  }
+  return invoice!;
 }
