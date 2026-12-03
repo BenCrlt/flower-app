@@ -27,3 +27,22 @@ export function mockGraphQLQuery<
     ),
   );
 }
+
+/**
+ * Answers a GraphQL mutation sent to the API for the current test. The
+ * function receives the mutation variables, so a test can check what the
+ * screen sent.
+ */
+export function mockGraphQLMutation<
+  TData extends Record<string, unknown>,
+  TVariables extends Record<string, unknown>,
+>(
+  document: TypedDocumentNode<TData, TVariables>,
+  resolve: (variables: TVariables) => TData,
+) {
+  server.use(
+    api.mutation<TData, TVariables>(document, ({ variables }) =>
+      HttpResponse.json({ data: resolve(variables) }),
+    ),
+  );
+}

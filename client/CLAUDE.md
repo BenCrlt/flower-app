@@ -86,7 +86,7 @@ Garde dans `routes/__root.tsx` — redirige vers `/auth/sign-in` si non connect�
 - Vitest (happy-dom) + Testing Library, config dans `vitest.config.ts`, typage via `tsconfig.test.json`
 - Rangés par métier avec les noms des features (`tests/budget/`, `tests/cash-register/`…)
 - `tests/utils/render.tsx` : `renderScreen(<Ecran />)` fournit le vrai QueryClient, un routeur mémoire et l'`EditionProvider`
-- `tests/utils/msw.ts` : `mockGraphQLQuery(Document, data | (variables) => data)` définit la réponse GraphQL du test (toute requête non mockée fait échouer le test)
+- `tests/utils/msw.ts` : `mockGraphQLQuery(Document, data | (variables) => data)` définit la réponse GraphQL du test (toute requête non mockée fait échouer le test) ; `mockGraphQLMutation(Document, (variables) => data)` pour une mutation
 - `tests/utils/factories.ts` : `anEdition()`, `aBudgetLine()`…
 - Assertions sur ce que voit l'utilisateur (rôles, textes, montants), jamais sur l'état interne
 
