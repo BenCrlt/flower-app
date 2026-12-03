@@ -1,7 +1,10 @@
 import { eq, inArray } from "drizzle-orm";
 import z from "zod";
 import { db } from "../../../db/index.js";
-import { budgetLinesTable } from "../../../db/schema/budget-lines.js";
+import {
+  BudgetLine,
+  budgetLinesTable,
+} from "../../../db/schema/budget-lines.js";
 import { editionsTable } from "../../../db/schema/editions.js";
 import { orderOriginBudgetLinesTable } from "../../../db/schema/order-origin-budget-lines.js";
 import { orderOriginsTable } from "../../../db/schema/order-origins.js";
@@ -32,11 +35,12 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
  * Contrôles d'encaissement. Exécutés dans la transaction qui écrit la
  * commande : l'édition est verrouillée (FOR SHARE) pour qu'une clôture
  * concurrente ne puisse pas s'intercaler entre le contrôle et l'écriture.
+ * Renvoie les lignes budgétaires des ventes, indexées par id.
  */
 async function assertOrderIsValid(
   tx: Transaction,
   { editionId, originId, sales }: ValidateOrderInput,
-): Promise<void> {
+): Promise<Map<number, BudgetLine>> {
   if (sales.length === 0) {
     throw new Error("Commande vide : au moins une vente est requise");
   }
@@ -116,6 +120,8 @@ async function assertOrderIsValid(
       );
     }
   }
+
+  return budgetLineById;
 }
 
 export async function validateOrder(
@@ -126,7 +132,7 @@ export async function validateOrder(
   const authorId = context.authSession.user.id;
 
   const newOrder = await db.transaction(async (tx) => {
-    await assertOrderIsValid(tx, input);
+    const budgetLineById = await assertOrderIsValid(tx, input);
 
     const [insertedOrder] = await tx
       .insert(ordersTable)
