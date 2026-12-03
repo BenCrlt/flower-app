@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import _ from "lodash";
 import z from "zod";
-import { db } from "../../../db/index.js";
+import { db, Transaction } from "../../../db/index.js";
 import {
   BudgetLine,
   budgetLinesTable,
@@ -11,10 +11,7 @@ import {
   Sale,
   salesTable,
 } from "../../../db/schema/index.js";
-import {
-  markSalesAsCancelled,
-  Transaction,
-} from "../../sale/utils/markSalesAsCancelled.js";
+import { markSalesAsCancelled } from "../../sale/utils/markSalesAsCancelled.js";
 import { HelloAssoApi } from "../api/index.js";
 import { isItemCancelled } from "./isItemCancelled.js";
 import { getHelloAssoOrigin } from "./utils.js";

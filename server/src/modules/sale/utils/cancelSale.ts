@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
 import z from "zod";
-import { db } from "../../../db/index.js";
+import { db, Transaction } from "../../../db/index.js";
 import { editionsTable } from "../../../db/schema/editions.js";
 import { Order, ordersTable } from "../../../db/schema/orders.js";
 import { Sale, salesTable } from "../../../db/schema/sales.js";
 import { AppGraphQLContext, assertIsAdmin } from "../../graphql/context.js";
-import { markSalesAsCancelled, Transaction } from "./markSalesAsCancelled.js";
+import { markSalesAsCancelled } from "./markSalesAsCancelled.js";
 
 export const cancelSaleInput = z.object({ saleId: z.number().min(1) });
 export const cancelOrderInput = z.object({ orderId: z.number().min(1) });

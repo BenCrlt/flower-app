@@ -1,6 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import z from "zod";
-import { db } from "../../../db/index.js";
+import { db, Transaction } from "../../../db/index.js";
 import {
   BudgetLine,
   budgetLinesTable,
@@ -28,8 +28,6 @@ export const validateOrderInput = z.object({
 });
 
 export type ValidateOrderInput = z.infer<typeof validateOrderInput>;
-
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Contrôles d'encaissement. Exécutés dans la transaction qui écrit la
