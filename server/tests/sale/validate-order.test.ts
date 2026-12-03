@@ -176,6 +176,26 @@ describe("Contrôles à l'encaissement", () => {
     expect(await getOrders(cookie, ancienneEdition.id)).toEqual([]);
   });
 
+  it("refuse une vente sur une ligne budgétaire introuvable, sans rien enregistrer", async () => {
+    const edition = await createEdition();
+    const biere = await createBudgetLine({ editionId: edition.id });
+    const bar = await createOrigin({ budgetLineIds: [biere.id] });
+    const cookie = await signIn(await createUser());
+
+    const { errors } = await validateOrder(cookie, {
+      editionId: edition.id,
+      originId: bar.id,
+      paymentMethod: "cash",
+      sales: [
+        { budgetLineId: biere.id, quantity: 1 },
+        { budgetLineId: 999_999, quantity: 1 },
+      ],
+    });
+
+    expect(errors?.[0]?.message).toBe("Ligne budgétaire introuvable : 999999");
+    expect(await getOrders(cookie, edition.id)).toEqual([]);
+  });
+
   it("refuse une vente sur une ligne budgétaire de dépense, sans rien enregistrer", async () => {
     const edition = await createEdition();
     const biere = await createBudgetLine({ editionId: edition.id });

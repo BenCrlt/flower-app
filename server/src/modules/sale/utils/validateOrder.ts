@@ -70,7 +70,7 @@ async function assertOrderIsValid(
   for (const sale of sales) {
     const budgetLine = budgetLineById.get(sale.budgetLineId);
     if (!budgetLine) {
-      throw new Error(`Ligne budget introuvable : ${sale.budgetLineId}`);
+      throw new Error(`Ligne budgétaire introuvable : ${sale.budgetLineId}`);
     }
 
     if (budgetLine.editionId !== editionId) {
