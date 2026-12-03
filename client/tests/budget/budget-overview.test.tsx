@@ -103,7 +103,7 @@ describe("Vue d'ensemble du budget", () => {
 
     // Estimé 200 + 300 + 50 = 550 ; réel 240 + 210 + 0 = 450 ; écart -100
     expect(await readOverview("Vue d'ensemble des recettes")).toEqual({
-      Prévu: "550,00 €",
+      Estimé: "550,00 €",
       Réel: "450,00 €",
       Écart: "-18%",
     });
@@ -123,7 +123,7 @@ describe("Vue d'ensemble du budget", () => {
 
     // Estimé 1500 + 800 = 2300 ; réel 1350,50 + 1000 = 2350,50 ; écart +50,50
     expect(await readOverview("Vue d'ensemble des dépenses")).toEqual({
-      Prévu: "2 300,00 €",
+      Estimé: "2 300,00 €",
       Réel: "2 350,50 €",
       Écart: "+2%",
     });

@@ -4,8 +4,8 @@ import { TypographyH1 } from "@/components/ui/typography";
 import {
   formatGap,
   formatSignedEuros,
-  getGapBetweenRealAndPrevisionnal,
-  getTextColorForGapFromLineType,
+  getDisplayedGap,
+  getGapColor,
 } from "@/features/budget/utils";
 import { LineType } from "@/generated/graphql";
 import { cn } from "@/lib/utils";
@@ -79,25 +79,18 @@ function KpiTiles({
   const estimatedBalance = openingBalance + netFlow;
   const netFlowPositive = netFlow >= 0;
 
-  const incomeGapPercent = getGapBetweenRealAndPrevisionnal(
+  const incomeGap = getDisplayedGap(
     stats.totalIncome,
     stats.totalPrevisionnalIncome,
-    true,
+    incomeGapMode === "percent",
   );
-  const incomeColorClassName = getTextColorForGapFromLineType(
-    LineType.Income,
-    incomeGapPercent,
-  );
-
-  const expenseGapPercent = getGapBetweenRealAndPrevisionnal(
+  const expenseGap = getDisplayedGap(
     stats.totalExpense,
     stats.totalPrevisionnalExpense,
-    true,
+    expenseGapMode === "percent",
   );
-  const expenseColorClassName = getTextColorForGapFromLineType(
-    LineType.Expense,
-    expenseGapPercent,
-  );
+  const formatKpiGap = (gap: number, mode: GapDisplayMode) =>
+    mode === "percent" ? formatGap(gap, true, 0) : formatSignedEuros(gap);
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -113,15 +106,10 @@ function KpiTiles({
         value={formatPriceToEuros(stats.totalIncome)}
         onClick={onToggleIncomeGapMode}
         subtitle={
-          incomeGapPercent !== null
+          incomeGap !== null
             ? {
-                text:
-                  incomeGapMode === "percent"
-                    ? formatGap(incomeGapPercent, true, 0)
-                    : formatSignedEuros(
-                        stats.totalIncome - stats.totalPrevisionnalIncome,
-                      ),
-                colorClassName: incomeColorClassName,
+                text: formatKpiGap(incomeGap, incomeGapMode),
+                colorClassName: getGapColor(LineType.Income, incomeGap),
               }
             : undefined
         }
@@ -132,15 +120,10 @@ function KpiTiles({
         value={formatPriceToEuros(stats.totalExpense)}
         onClick={onToggleExpenseGapMode}
         subtitle={
-          expenseGapPercent !== null
+          expenseGap !== null
             ? {
-                text:
-                  expenseGapMode === "percent"
-                    ? formatGap(expenseGapPercent, true, 0)
-                    : formatSignedEuros(
-                        stats.totalExpense - stats.totalPrevisionnalExpense,
-                      ),
-                colorClassName: expenseColorClassName,
+                text: formatKpiGap(expenseGap, expenseGapMode),
+                colorClassName: getGapColor(LineType.Expense, expenseGap),
               }
             : undefined
         }

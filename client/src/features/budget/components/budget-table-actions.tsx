@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { BudgetCategoriesItem, LineTypeEnum } from "@/generated/graphql";
 import { Table } from "@tanstack/react-table";
-import { ListFilter, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useGetBudgetCategoriesQuery } from "../hooks/useGetBudgetCategoriesQuery";
 import { AddBudgetLineSheet } from "./add-budget-line-sheet";
@@ -12,24 +12,13 @@ import { BudgetTableRow } from "./columns";
 interface Props {
   table: Table<BudgetTableRow>;
   lineType: LineTypeEnum;
-  onlyUnplanned: boolean;
-  unplannedCount: number;
-  onToggleOnlyUnplanned: () => void;
-  onClearOnlyUnplanned: () => void;
 }
 
-export function BudgetTableFiltersAndActions({
-  table,
-  lineType,
-  onlyUnplanned,
-  unplannedCount,
-  onToggleOnlyUnplanned,
-  onClearOnlyUnplanned,
-}: Props) {
+export function BudgetTableFiltersAndActions({ table, lineType }: Props) {
   const { data } = useGetBudgetCategoriesQuery();
   const [categories, setCategories] = useState<BudgetCategoriesItem[]>([]);
   const value = (table.getState().globalFilter as string | undefined) ?? "";
-  const hasActiveFilters = Boolean(value || categories.length || onlyUnplanned);
+  const hasActiveFilters = Boolean(value || categories.length);
 
   const handleSelectCategory = (
     category: BudgetCategoriesItem,
@@ -46,7 +35,6 @@ export function BudgetTableFiltersAndActions({
     setCategories([]);
     table.resetColumnFilters();
     table.setGlobalFilter("");
-    onClearOnlyUnplanned();
   };
 
   return (
@@ -62,16 +50,6 @@ export function BudgetTableFiltersAndActions({
             }}
             className="h-11 w-full md:h-9 md:w-80"
           />
-          <Button
-            type="button"
-            variant={onlyUnplanned ? "secondary" : "outline"}
-            className="h-11 w-full border-dashed md:h-9 md:w-auto"
-            onClick={onToggleOnlyUnplanned}
-          >
-            <ListFilter />
-            Non prévues
-            {unplannedCount ? ` (${unplannedCount})` : ""}
-          </Button>
           {hasActiveFilters ? (
             <Button
               type="button"
