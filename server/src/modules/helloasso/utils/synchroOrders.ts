@@ -40,7 +40,7 @@ export async function synchroOrders({
     to,
   );
 
-  const tierIds = new Set(
+  const tierIds = _.uniq(
     _.compact(
       formOrders.flatMap(
         (order) => order.items?.map((item) => item.tierId) ?? [],
@@ -48,9 +48,13 @@ export async function synchroOrders({
     ),
   );
 
+  if (!tierIds.length) {
+    return [];
+  }
+
   const budgetLinesByHelloAssoProductId = await db.query.budgetLinesTable
     .findMany({
-      where: inArray(budgetLinesTable.helloAssoProductId, Array.from(tierIds)),
+      where: inArray(budgetLinesTable.helloAssoProductId, tierIds),
     })
     .then((rows) =>
       rows.reduce((map, row) => {
@@ -61,14 +65,27 @@ export async function synchroOrders({
       }, new Map<number, BudgetLine>()),
     );
 
-  if (!budgetLinesByHelloAssoProductId.size) {
-    throw new Error("[HelloAsso] SynchroOrders: No budget lines found");
+  // Seuls les articles dont le tarif est rattaché à une ligne budgétaire
+  // deviennent des ventes, et une commande sans aucun article rattaché n'est
+  // pas importée : la synchronisation ne crée jamais de commande vide.
+  const ordersToImport = formOrders.flatMap((order) => {
+    const mappedItems = (order.items ?? []).flatMap((item) => {
+      const budgetLine = item.tierId
+        ? budgetLinesByHelloAssoProductId.get(item.tierId)
+        : undefined;
+      return budgetLine ? [{ item, budgetLine }] : [];
+    });
+    return mappedItems.length ? [{ order, mappedItems }] : [];
+  });
+
+  if (!ordersToImport.length) {
+    return [];
   }
 
   const origin = await getHelloAssoOrigin();
 
   return db.transaction(async (tx) => {
-    const ordersToCreate = formOrders.map((order) => ({
+    const ordersToCreate = ordersToImport.map(({ order }) => ({
       helloAssoOrderId: order.id,
       executedAt: new Date(order.date),
       editionId: config.editionId,
@@ -79,17 +96,15 @@ export async function synchroOrders({
       paymentMethod: "card",
     }));
 
-    if (ordersToCreate.length > 0) {
-      await tx
-        .insert(ordersTable)
-        .values(ordersToCreate)
-        .onConflictDoNothing({ target: [ordersTable.helloAssoOrderId] });
-    }
+    await tx
+      .insert(ordersTable)
+      .values(ordersToCreate)
+      .onConflictDoNothing({ target: [ordersTable.helloAssoOrderId] });
 
     const persistedOrders = await tx.query.ordersTable.findMany({
       where: inArray(
         ordersTable.helloAssoOrderId,
-        formOrders.map((order) => order.id),
+        ordersToImport.map(({ order }) => order.id),
       ),
       columns: {
         id: true,
@@ -103,32 +118,20 @@ export async function synchroOrders({
       ),
     );
 
-    const salesToCreate = formOrders.flatMap((order) => {
+    const salesToCreate = ordersToImport.flatMap(({ order, mappedItems }) => {
       const orderId = orderIdByHelloAssoOrderId.get(order.id);
       if (!orderId) {
         return [];
       }
 
-      return (order.items ?? []).flatMap((item) => {
-        if (!item.tierId) {
-          return [];
-        }
-
-        const budgetLine = budgetLinesByHelloAssoProductId.get(item.tierId);
-        if (!budgetLine) {
-          return [];
-        }
-
-        return {
-          helloAssoSaleItemId: item.id,
-          quantity: 1,
-          executedAt: new Date(order.date),
-          budgetLineId: budgetLine.id,
-          // Provisoire : remplacé par le montant réel HelloAsso (#74).
-          unitPrice: budgetLine.estimatedUnitPrice,
-          orderId,
-        };
-      });
+      return mappedItems.map(({ item, budgetLine }) => ({
+        helloAssoSaleItemId: item.id,
+        quantity: 1,
+        executedAt: new Date(order.date),
+        budgetLineId: budgetLine.id,
+        unitPrice: getPaidUnitPrice(item.amount, budgetLine),
+        orderId,
+      }));
     });
 
     if (!salesToCreate.length) {
@@ -141,4 +144,33 @@ export async function synchroOrders({
       .onConflictDoNothing({ target: [salesTable.helloAssoSaleItemId] })
       .returning();
   });
+}
+
+/**
+ * Prix de vente d'un article HelloAsso : le montant réellement payé
+ * (`item.amount`, en centimes, après code promo), converti en euros. Le prix
+ * estimé de la ligne ne sert que si HelloAsso n'a renvoyé aucun montant.
+ */
+function getPaidUnitPrice(
+  amountInCents: number | undefined,
+  budgetLine: BudgetLine,
+): string {
+  if (amountInCents === undefined) {
+    return budgetLine.estimatedUnitPrice;
+  }
+  return centsToEuros(amountInCents);
+}
+
+/** Conversion exacte, sans flottant : 1999 → "19.99", 500 → "5.00". */
+function centsToEuros(amountInCents: number): string {
+  if (!Number.isInteger(amountInCents)) {
+    throw new Error(
+      `[HelloAsso] SynchroOrders: invalid amount in cents ${amountInCents}`,
+    );
+  }
+  const sign = amountInCents < 0 ? "-" : "";
+  const absolute = Math.abs(amountInCents);
+  const euros = Math.floor(absolute / 100);
+  const cents = String(absolute % 100).padStart(2, "0");
+  return `${sign}${euros}.${cents}`;
 }
