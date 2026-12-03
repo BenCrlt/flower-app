@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import z from "zod";
 import { db, Transaction } from "../../../db/index.js";
-import { editionsTable } from "../../../db/schema/editions.js";
+import { lockActiveEdition } from "../../editions/utils/lockEdition.js";
 import { Order, ordersTable } from "../../../db/schema/orders.js";
 import { Sale, salesTable } from "../../../db/schema/sales.js";
 import { AppGraphQLContext, assertIsAdmin } from "../../graphql/context.js";
@@ -26,16 +26,12 @@ async function assertOrderCanBeCancelledByHand(
     throw new Error(HELLO_ASSO_CANCELLATION_ERROR);
   }
 
-  const [edition] = await tx
-    .select()
-    .from(editionsTable)
-    .where(eq(editionsTable.id, order.editionId))
-    .for("share");
-  if (!edition?.active) {
-    throw new Error(
-      `Annulation impossible sur une édition clôturée : ${edition?.name}`,
-    );
-  }
+  await lockActiveEdition(
+    tx,
+    order.editionId,
+    (edition) =>
+      `Annulation impossible sur une édition clôturée : ${edition.name}`,
+  );
 }
 
 async function findOrder(

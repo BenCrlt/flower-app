@@ -11,6 +11,7 @@ import {
   Sale,
   salesTable,
 } from "../../../db/schema/index.js";
+import { lockEditionForShare } from "../../editions/utils/lockEdition.js";
 import { markSalesAsCancelled } from "../../sale/utils/markSalesAsCancelled.js";
 import { HelloAssoApi } from "../api/index.js";
 import { isItemCancelled } from "./isItemCancelled.js";
@@ -102,14 +103,10 @@ export async function synchroOrders({
       paymentMethod: "card",
     }));
 
-    // Rien n'est importé dans une édition clôturée. L'édition est verrouillée
-    // (FOR SHARE) pour qu'une clôture concurrente ne s'intercale pas entre le
-    // contrôle et l'écriture.
-    const [edition] = await tx
-      .select()
-      .from(editionsTable)
-      .where(eq(editionsTable.id, config.editionId))
-      .for("share");
+    // Rien n'est importé dans une édition clôturée : ignoré et signalé, sans
+    // faire échouer la synchronisation (les remboursements suivent la même
+    // règle).
+    const edition = await lockEditionForShare(tx, config.editionId);
     if (!edition?.active) {
       await warnOrdersIgnoredInClosedEdition(
         tx,

@@ -5,11 +5,11 @@ import {
   BudgetLine,
   budgetLinesTable,
 } from "../../../db/schema/budget-lines.js";
-import { editionsTable } from "../../../db/schema/editions.js";
 import { orderOriginBudgetLinesTable } from "../../../db/schema/order-origin-budget-lines.js";
 import { orderOriginsTable } from "../../../db/schema/order-origins.js";
 import { Order, ordersTable } from "../../../db/schema/orders.js";
 import { salesTable } from "../../../db/schema/sales.js";
+import { lockActiveEdition } from "../../editions/utils/lockEdition.js";
 import { AppGraphQLContext } from "../../graphql/context.js";
 
 const saleUnitPriceSchema = z.number().min(0.01).max(500);
@@ -43,17 +43,7 @@ async function assertOrderIsValid(
     throw new Error("Commande vide : au moins une vente est requise");
   }
 
-  const [edition] = await tx
-    .select()
-    .from(editionsTable)
-    .where(eq(editionsTable.id, editionId))
-    .for("share");
-  if (!edition) {
-    throw new Error(`Édition introuvable : ${editionId}`);
-  }
-  if (!edition.active) {
-    throw new Error(`Édition clôturée : ${edition.name}`);
-  }
+  await lockActiveEdition(tx, editionId);
 
   const [origin] = await tx
     .select()
