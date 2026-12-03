@@ -4,6 +4,7 @@ import {
   budgetCategoriesTable,
   budgetLinesTable,
   editionsTable,
+  helloAssoConfigTable,
   invoicesTable,
   orderOriginBudgetLinesTable,
   orderOriginsTable,
@@ -14,6 +15,7 @@ import {
   vendorsTable,
   type BudgetLine,
   type Edition,
+  type HelloAssoConfig,
   type Invoice,
   type Order,
   type OrderOrigin,
@@ -129,6 +131,20 @@ export async function createUser({
   });
   await db.update(user).set({ username }).where(eq(user.id, created.user.id));
   return { id: created.user.id, username, password, role };
+}
+
+export async function createHelloAssoConfig({
+  editionId,
+  formSlug = "flower-music-festival",
+}: {
+  editionId: number;
+  formSlug?: string;
+}): Promise<HelloAssoConfig> {
+  const [config] = await db
+    .insert(helloAssoConfigTable)
+    .values({ editionId, formSlug })
+    .returning();
+  return config!;
 }
 
 export type CreateOrderInput = Partial<typeof ordersTable.$inferInsert> & {

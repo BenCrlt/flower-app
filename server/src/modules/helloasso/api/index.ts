@@ -101,12 +101,49 @@ export class HelloAssoApi {
     return body as T;
   }
 
+  /**
+   * Toutes les commandes du formulaire sur la période, toutes pages comprises.
+   *
+   * HelloAsso peut renvoyer un `continuationToken` sur chaque page, y compris
+   * la dernière : on s'arrête sur la dernière page annoncée (`totalPages`),
+   * sur une page vide, ou sur un jeton absent ou inchangé.
+   */
   public async getFormOrders(
     formSlug: string,
     from: string,
     to: string,
-    continuationToken?: string,
   ): Promise<z.infer<typeof helloAssoOrderSchema>[]> {
+    const orders: z.infer<typeof helloAssoOrderSchema>[] = [];
+    let continuationToken: string | undefined;
+
+    for (;;) {
+      const { data, pagination } = await this.getFormOrdersPage(
+        formSlug,
+        from,
+        to,
+        continuationToken,
+      );
+      orders.push(...data);
+
+      const nextContinuationToken = pagination.continuationToken;
+      if (
+        data.length === 0 ||
+        pagination.pageIndex >= pagination.totalPages ||
+        !nextContinuationToken ||
+        nextContinuationToken === continuationToken
+      ) {
+        return orders;
+      }
+      continuationToken = nextContinuationToken;
+    }
+  }
+
+  private async getFormOrdersPage(
+    formSlug: string,
+    from: string,
+    to: string,
+    continuationToken: string | undefined,
+  ): Promise<z.infer<typeof getFormOrdersResponse>> {
     const url = new URL(
       `https://api.helloasso.com/v5/organizations/${this.organizationSlug}/forms/Event/${formSlug}/orders`,
     );
@@ -133,21 +170,7 @@ export class HelloAssoApi {
       );
     }
 
-    const formItems = responseParsed.data.data;
-    const nextContinuationToken =
-      responseParsed.data.pagination.continuationToken;
-
-    if (nextContinuationToken && continuationToken !== nextContinuationToken) {
-      const nextItems = await this.getFormOrders(
-        formSlug,
-        from,
-        to,
-        nextContinuationToken,
-      );
-      return formItems.concat(nextItems);
-    }
-
-    return formItems;
+    return responseParsed.data;
   }
 
   public async getFormInfo(
