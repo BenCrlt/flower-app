@@ -27,6 +27,6 @@ export const salesTable = drizzleSilk(
     unitPrice: numeric("unitPrice", {
       precision: 10,
       scale: 2,
-    }),
+    }).notNull(),
   }),
 );

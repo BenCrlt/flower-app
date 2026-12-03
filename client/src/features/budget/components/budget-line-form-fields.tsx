@@ -110,7 +110,7 @@ export function BudgetLineFormFields({
         <span className="text-muted-foreground mt-7">×</span>
         <Field data-invalid={!!errors.estimatedUnitPrice}>
           <span className="text-sm font-medium text-foreground">
-            {isFreePrice ? "Prix prévisionnel" : "Prix unitaire"}
+            {isFreePrice ? "Prix estimé" : "Prix unitaire"}
           </span>
           <Input
             {...register("estimatedUnitPrice", { valueAsNumber: true })}
@@ -122,7 +122,7 @@ export function BudgetLineFormFields({
       </div>
 
       <p className="text-sm text-muted-foreground -mt-4">
-        {"Total prévisionnel : "}
+        {"Total estimé : "}
         <span className="font-medium text-foreground">
           {formatPriceToEuros(totalEstimated)}
         </span>

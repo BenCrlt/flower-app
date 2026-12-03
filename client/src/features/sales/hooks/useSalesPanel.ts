@@ -13,7 +13,6 @@ import {
   orderMatchesChartFilters,
 } from "../utils/salesFilters";
 import { buildSalesDateRangeQuickFilters } from "../utils/salesDateRangeQuickFilters";
-import { getSaleEffectiveUnitPrice } from "../utils/salePrice";
 import { useGetOrdersQuery } from "./getOrdersQuery";
 import { useGetOrderOriginsQuery } from "./useGetOrderOrigins";
 
@@ -53,7 +52,7 @@ function mapOrderToTableRow(
       budgetLineId: sale.budgetLineId,
       quantity: sale.quantity,
       budgetLineName: sale.budgetLine?.name ?? "Article inconnu",
-      estimatedUnitPrice: getSaleEffectiveUnitPrice(sale),
+      unitPrice: Number(sale.unitPrice),
       categoryName: sale.budgetLine?.category?.name ?? null,
       categoryColor: sale.budgetLine?.category?.color ?? null,
     })),

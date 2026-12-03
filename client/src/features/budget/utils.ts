@@ -12,25 +12,43 @@ export const getBudgetLineTypeString = (lineType: LineTypeEnum) => {
   }
 };
 
-export const getGapBetweenRealAndPrevisionnal = (
+/**
+ * Écart en euros entre le réel et l'estimé. Sans réel (une recette sans
+ * vente), il n'y a pas d'écart.
+ */
+export const getGap = (
   realAmount: number | null,
-  previsionnalAmount: number,
-  inPercent = false,
+  estimatedAmount: number,
+): number | null => (realAmount === null ? null : realAmount - estimatedAmount);
+
+/**
+ * Écart en pourcentage de l'estimé : le seul calcul de l'application.
+ * Avec un estimé nul, seul un écart nul a un pourcentage (0 %) ; tout autre
+ * écart serait infini, il n'a donc pas de pourcentage.
+ */
+export const getGapInPercent = (
+  realAmount: number | null,
+  estimatedAmount: number,
 ): number | null => {
-  if (realAmount === null) {
+  const gap = getGap(realAmount, estimatedAmount);
+  if (gap === null) {
     return null;
   }
-
-  if (inPercent) {
-    if (previsionnalAmount === 0) {
-      return realAmount > 0 ? 100 : 0;
-    }
-
-    return (realAmount / previsionnalAmount - 1) * 100;
+  if (estimatedAmount === 0) {
+    return gap === 0 ? 0 : null;
   }
-
-  return realAmount - previsionnalAmount;
+  return (gap / estimatedAmount) * 100;
 };
+
+/** L'écart affiché, en pourcentage ou en euros. */
+export const getDisplayedGap = (
+  realAmount: number | null,
+  estimatedAmount: number,
+  inPercent: boolean,
+): number | null =>
+  inPercent
+    ? getGapInPercent(realAmount, estimatedAmount)
+    : getGap(realAmount, estimatedAmount);
 
 export const formatGapForCell = (gap: number | null, inPercent = false) => {
   if (gap === null) {
@@ -50,19 +68,21 @@ export const formatSignedEuros = (amount: number): string => {
   return `${sign}${formatPriceToEuros(Math.abs(amount))}`;
 };
 
-export const getTextColorForGapFromLineType = (
-  lineType: LineType,
+/**
+ * Couleur d'un écart : vert quand il est favorable (plus de recette, moins de
+ * dépense), rouge sinon. Un écart nul ou absent reste neutre.
+ */
+export const getGapColor = (
+  lineType: LineType | LineTypeEnum,
   gap: number | null,
 ): string => {
-  if (gap === null) return "";
-  switch (lineType) {
-    case LineType.Income:
-      return gap > 0 ? "text-green-600" : "text-red-600";
-    case LineType.Expense:
-      return gap > 0 ? "text-red-600" : "text-green-600";
-    default:
-      return "";
+  if (gap === null || gap === 0) {
+    return "text-muted-foreground";
   }
+  const isIncome =
+    lineType === LineType.Income || lineType === LineTypeEnum.Income;
+  const isFavorable = isIncome ? gap > 0 : gap < 0;
+  return isFavorable ? "text-green-600" : "text-red-600";
 };
 
 export const getRealCostForBudgetLine = (

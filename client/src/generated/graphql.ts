@@ -440,7 +440,7 @@ export type SalesItem = {
   id: Scalars["Int"]["output"];
   orderId: Scalars["Int"]["output"];
   quantity: Scalars["Float"]["output"];
-  unitPrice?: Maybe<Scalars["String"]["output"]>;
+  unitPrice: Scalars["String"]["output"];
 };
 
 export type SumUpConfig = {
@@ -890,7 +890,7 @@ export type GetOrdersQuery = {
       id: number;
       budgetLineId: number;
       quantity: number;
-      unitPrice?: string | null;
+      unitPrice: string;
       executedAt: string;
       budgetLine?: {
         __typename?: "BudgetLinesItem";

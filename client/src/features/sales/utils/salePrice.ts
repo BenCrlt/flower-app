@@ -1,17 +1,7 @@
-export function getSaleEffectiveUnitPrice(sale: {
-  unitPrice?: string | null;
-  budgetLine?: { estimatedUnitPrice?: string } | null;
-}): number {
-  if (sale.unitPrice != null && sale.unitPrice !== "") {
-    return Number(sale.unitPrice);
-  }
-  return Number(sale.budgetLine?.estimatedUnitPrice ?? 0);
-}
-
+/** Montant d'une vente : prix de vente figé × quantité. */
 export function getSaleLineTotal(sale: {
   quantity: number;
-  unitPrice?: string | null;
-  budgetLine?: { estimatedUnitPrice?: string } | null;
+  unitPrice: string;
 }): number {
-  return sale.quantity * getSaleEffectiveUnitPrice(sale);
+  return sale.quantity * Number(sale.unitPrice);
 }

@@ -1,6 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../../db/index.js";
-import { budgetLinesTable } from "../../../db/schema/budget-lines.js";
 import {
   invoicesTable,
   LineType,
@@ -79,10 +78,6 @@ async function loadIncomeRealRevenue(
       revenue: sql<number>`sum(${saleLineAmountSql})`,
     })
     .from(salesTable)
-    .innerJoin(
-      budgetLinesTable,
-      eq(salesTable.budgetLineId, budgetLinesTable.id),
-    )
     .where(inArray(salesTable.budgetLineId, lineIds))
     .groupBy(salesTable.budgetLineId)
     .then((rows) =>

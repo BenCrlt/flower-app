@@ -21,7 +21,7 @@ export interface SalesTableRow {
     budgetLineId: number;
     quantity: number;
     budgetLineName: string;
-    estimatedUnitPrice: number;
+    unitPrice: number;
     categoryName: string | null;
     categoryColor: string | null;
   }[];
