@@ -88,6 +88,7 @@ export const ProductItem = ({ product }: Props) => {
                   <Button
                     onClick={handleRemoveProduct}
                     disabled={!quantity}
+                    aria-label={`Retirer ${product.name}`}
                     size="icon"
                     className="size-11 min-[400px]:size-8"
                   >
@@ -123,6 +124,7 @@ export const ProductItem = ({ product }: Props) => {
                 >
                   <Button
                     onClick={handleAddProduct}
+                    aria-label={`Ajouter ${product.name}`}
                     size="icon"
                     className="size-11 min-[400px]:size-8"
                   >
