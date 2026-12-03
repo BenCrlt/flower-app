@@ -30,9 +30,9 @@ function SaleLineMobileCard({
       ) : null}
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className="text-muted-foreground">
-          {sale.quantity} × {formatPriceToEuros(sale.estimatedUnitPrice)}
+          {sale.quantity} × {formatPriceToEuros(sale.unitPrice)}
         </span>
-        <RowPrice amount={sale.quantity * sale.estimatedUnitPrice} />
+        <RowPrice amount={sale.quantity * sale.unitPrice} />
       </div>
     </div>
   );
@@ -105,10 +105,10 @@ export function OrderSalesExpandedRow({ row }: OrderSalesExpandedRowProps) {
                 </td>
                 <td className="px-3 py-2 text-right">{sale.quantity}</td>
                 <td className="px-3 py-2 text-right">
-                  <RowPrice amount={sale.estimatedUnitPrice} />
+                  <RowPrice amount={sale.unitPrice} />
                 </td>
                 <td className="px-3 py-2 text-right">
-                  <RowPrice amount={sale.quantity * sale.estimatedUnitPrice} />
+                  <RowPrice amount={sale.quantity * sale.unitPrice} />
                 </td>
               </tr>
             ))}

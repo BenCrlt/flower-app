@@ -192,7 +192,7 @@ type SalesItem {
   id: Int!
   orderId: Int!
   quantity: Float!
-  unitPrice: String
+  unitPrice: String!
 }
 
 type SumUpConfig {

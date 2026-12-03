@@ -79,7 +79,9 @@ export async function validateOrder(
       quantity: sale.quantity,
       orderId: insertedOrder.id,
       unitPrice:
-        sale.unitPrice !== undefined ? sale.unitPrice.toString() : null,
+        sale.unitPrice !== undefined
+          ? sale.unitPrice.toString()
+          : budgetLineById.get(sale.budgetLineId)!.estimatedUnitPrice,
     }));
 
     await tx.insert(salesTable).values(salesToCreate);
