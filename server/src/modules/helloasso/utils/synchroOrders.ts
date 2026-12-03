@@ -1,16 +1,22 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import _ from "lodash";
 import z from "zod";
 import { db } from "../../../db/index.js";
 import {
   BudgetLine,
   budgetLinesTable,
+  editionsTable,
   helloAssoConfigTable,
   ordersTable,
   Sale,
   salesTable,
 } from "../../../db/schema/index.js";
+import {
+  markSalesAsCancelled,
+  Transaction,
+} from "../../sale/utils/markSalesAsCancelled.js";
 import { HelloAssoApi } from "../api/index.js";
+import { isItemCancelled } from "./isItemCancelled.js";
 import { getHelloAssoOrigin } from "./utils.js";
 
 export const synchroOrdersInput = z.object({
@@ -73,7 +79,9 @@ export async function synchroOrders({
       const budgetLine = item.tierId
         ? budgetLinesByHelloAssoProductId.get(item.tierId)
         : undefined;
-      return budgetLine ? [{ item, budgetLine }] : [];
+      return budgetLine
+        ? [{ item, budgetLine, cancelled: isItemCancelled(order, item) }]
+        : [];
     });
     return mappedItems.length ? [{ order, mappedItems }] : [];
   });
@@ -83,6 +91,7 @@ export async function synchroOrders({
   }
 
   const origin = await getHelloAssoOrigin();
+  const synchronizedAt = new Date();
 
   return db.transaction(async (tx) => {
     const ordersToCreate = ordersToImport.map(({ order }) => ({
@@ -124,26 +133,93 @@ export async function synchroOrders({
         return [];
       }
 
-      return mappedItems.map(({ item, budgetLine }) => ({
+      // Un article déjà remboursé ou annulé est importé en vente annulée,
+      // sans auteur : il ne compte jamais dans le réel.
+      return mappedItems.map(({ item, budgetLine, cancelled }) => ({
         helloAssoSaleItemId: item.id,
         quantity: 1,
         executedAt: new Date(order.date),
         budgetLineId: budgetLine.id,
         unitPrice: getPaidUnitPrice(item.amount, budgetLine),
         orderId,
+        cancelledAt: cancelled ? synchronizedAt : null,
+        cancelledById: null,
       }));
     });
 
-    if (!salesToCreate.length) {
-      return [];
-    }
+    const createdSales = salesToCreate.length
+      ? await tx
+          .insert(salesTable)
+          .values(salesToCreate)
+          .onConflictDoNothing({ target: [salesTable.helloAssoSaleItemId] })
+          .returning()
+      : [];
 
-    return tx
-      .insert(salesTable)
-      .values(salesToCreate)
-      .onConflictDoNothing({ target: [salesTable.helloAssoSaleItemId] })
-      .returning();
+    await cancelSalesOfCancelledItems(
+      tx,
+      ordersToImport.flatMap(({ mappedItems }) =>
+        mappedItems
+          .filter(({ cancelled }) => cancelled)
+          .map(({ item }) => item.id),
+      ),
+      synchronizedAt,
+    );
+
+    return createdSales;
   });
+}
+
+/**
+ * Répercute les remboursements et annulations HelloAsso sur les ventes :
+ * elles passent en ventes annulées, sans auteur. Une vente d'une édition
+ * clôturée n'est pas modifiée : le remboursement est ignoré et signalé dans
+ * les logs. L'édition est verrouillée (FOR SHARE) pour qu'une clôture
+ * concurrente ne s'intercale pas entre le contrôle et l'écriture.
+ */
+async function cancelSalesOfCancelledItems(
+  tx: Transaction,
+  cancelledItemIds: number[],
+  cancelledAt: Date,
+): Promise<void> {
+  if (!cancelledItemIds.length) {
+    return;
+  }
+
+  const sales = await tx
+    .select({
+      id: salesTable.id,
+      helloAssoSaleItemId: salesTable.helloAssoSaleItemId,
+      helloAssoOrderId: ordersTable.helloAssoOrderId,
+      editionName: editionsTable.name,
+      editionActive: editionsTable.active,
+    })
+    .from(salesTable)
+    .innerJoin(ordersTable, eq(salesTable.orderId, ordersTable.id))
+    .innerJoin(editionsTable, eq(ordersTable.editionId, editionsTable.id))
+    .where(
+      and(
+        inArray(salesTable.helloAssoSaleItemId, cancelledItemIds),
+        isNull(salesTable.cancelledAt),
+      ),
+    )
+    .for("share", { of: editionsTable });
+
+  const [salesToCancel, salesOfClosedEditions] = _.partition(
+    sales,
+    (sale) => sale.editionActive,
+  );
+
+  for (const sale of salesOfClosedEditions) {
+    console.warn(
+      `[HelloAsso] SynchroOrders: remboursement ignoré sur l'édition clôturée « ${sale.editionName} » (commande HelloAsso ${sale.helloAssoOrderId}, article ${sale.helloAssoSaleItemId})`,
+    );
+  }
+
+  await markSalesAsCancelled(
+    tx,
+    salesToCancel.map((sale) => sale.id),
+    { cancelledById: null, cancelledAt },
+  );
 }
 
 /**
