@@ -57,11 +57,23 @@ type ItemInput = {
   tierId: number;
   name: string;
   amount: number;
+  /** Prix du tarif avant réduction ; par défaut égal à `amount`. */
+  initialAmount?: number;
+  discount?: { code: string; amount: number };
   state?: string;
   paymentId: number;
 };
 
-function item({ id, tierId, name, amount, state, paymentId }: ItemInput) {
+function item({
+  id,
+  tierId,
+  name,
+  amount,
+  initialAmount,
+  discount,
+  state,
+  paymentId,
+}: ItemInput) {
   return {
     payments: [{ id: paymentId, shareAmount: amount }],
     name,
@@ -74,7 +86,8 @@ function item({ id, tierId, name, amount, state, paymentId }: ItemInput) {
     id,
     amount,
     type: "Registration",
-    initialAmount: amount,
+    initialAmount: initialAmount ?? amount,
+    ...(discount ? { discount } : {}),
     state: state ?? "Processed",
   };
 }
@@ -103,6 +116,10 @@ function order({
   refundOperations,
 }: OrderInput) {
   const total = items.reduce((sum, { amount }) => sum + amount, 0);
+  const discount = items.reduce(
+    (sum, { amount, initialAmount }) => sum + initialAmount - amount,
+    0,
+  );
   return {
     payer: {
       email: "camille.martin@example.org",
@@ -132,7 +149,7 @@ function order({
         refundOperations: refundOperations ?? [],
       },
     ],
-    amount: { total, vat: 0, discount: 0 },
+    amount: { total, vat: 0, discount },
     id,
     date,
     formSlug: FORM_SLUG,
@@ -222,6 +239,44 @@ export const orderWithUnmappedItem = order({
       name: "Parking",
       amount: 500,
       paymentId: 130000004,
+    }),
+  ],
+});
+
+/**
+ * Commande payée avec un code promo : le pass samedi (tarif 25,00 €) a été payé
+ * 19,99 €. `amount` est le prix payé après réduction, `initialAmount` le prix
+ * du tarif.
+ */
+export const discountedOrder = order({
+  id: 120000007,
+  date: "2026-05-10T16:45:00.000+02:00",
+  paymentId: 130000007,
+  items: [
+    item({
+      id: 140000011,
+      tierId: TIER_PASS_SAMEDI,
+      name: "Pass samedi",
+      amount: 1999,
+      initialAmount: 2500,
+      discount: { code: "BENEVOLE", amount: 501 },
+      paymentId: 130000007,
+    }),
+  ],
+});
+
+/** Commande payée dont l'unique article (parking) n'est rattaché à rien. */
+export const unmappedOnlyOrder = order({
+  id: 120000008,
+  date: "2026-05-11T08:00:00.000+02:00",
+  paymentId: 130000008,
+  items: [
+    item({
+      id: 140000012,
+      tierId: TIER_PARKING,
+      name: "Parking",
+      amount: 500,
+      paymentId: 130000008,
     }),
   ],
 });
